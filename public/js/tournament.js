@@ -335,8 +335,10 @@ class TournamentView {
       this.bracketContainerEl.appendChild(bracketWrapper);
     }
 
-    // Si el torneo ha terminado, mostrar modal de campeón
-    if (tournament.status === 'completed' && tournament.champion) {
+    // Si el torneo ha terminado, mostrar modal de campeón únicamente si estamos en la vista de cuadro
+    // y no en medio de un partido activo en el estadio
+    const isGameScreenActive = document.getElementById('game-screen') && !document.getElementById('game-screen').classList.contains('hidden');
+    if (tournament.status === 'completed' && tournament.champion && !isGameScreenActive) {
       this.showChampionModal(tournament);
     }
   }

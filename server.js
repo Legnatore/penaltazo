@@ -870,43 +870,56 @@ function resolveTurn(room) {
     const tournament = tournamentManager.getTournament(tournamentId);
     if (tournament && tournament.bracket[roundIndex]?.matches[matchIndex]) {
       const match = tournament.bracket[roundIndex].matches[matchIndex];
-      match.status = gameOver ? 'finished' : 'playing';
       match.score = { p1: room.scores.P1, p2: room.scores.P2 };
-      io.to(tournamentId).emit('tournament_updated', tournamentManager.sanitizeTournament(tournament));
+      // Solo emitimos tournament_updated de inmediato si el partido aún sigue en juego.
+      // Si termina el partido (gameOver), lo posponemos 2200ms para no spoilear la animación del último tiro.
+      if (!gameOver) {
+        match.status = 'playing';
+        io.to(tournamentId).emit('tournament_updated', tournamentManager.sanitizeTournament(tournament));
+      }
     }
   }
 
   if (gameOver) {
     room.state = 'game_over';
 
-    // Si este partido pertenece a un torneo, registrar el resultado en el cuadro
+    // Si este partido pertenece a un torneo, esperar a que termine la animación de resolución (2200ms)
+    // antes de registrar el resultado en el cuadro y emitir fin de partido / campeón, evitando que cualquier
+    // jugador o espectador reciba el mensaje antes de que el balón entre o sea atajado en pantalla.
     if (room.tournamentContext) {
       const { tournamentId, roundIndex, matchIndex, p1Data, p2Data } = room.tournamentContext;
       const winnerParticipant = (winner === 'P1') ? p1Data : p2Data;
       const matchScore = { p1: room.scores.P1, p2: room.scores.P2 };
 
-      const outcome = tournamentManager.recordMatchResult(
-        tournamentId,
-        roundIndex,
-        matchIndex,
-        winnerParticipant,
-        matchScore
-      );
+      setTimeout(() => {
+        const tournament = tournamentManager.getTournament(tournamentId);
+        if (tournament && tournament.bracket[roundIndex]?.matches[matchIndex]) {
+          tournament.bracket[roundIndex].matches[matchIndex].status = 'finished';
+        }
 
-      if (outcome) {
-        io.to(tournamentId).emit('tournament_match_finished', {
-          tournament: tournamentManager.sanitizeTournament(outcome.tournament),
-          matchId: room.tournamentContext.matchId,
-          winner: winnerParticipant,
-          scores: matchScore,
-          tournamentCompleted: outcome.tournamentCompleted
-        });
+        const outcome = tournamentManager.recordMatchResult(
+          tournamentId,
+          roundIndex,
+          matchIndex,
+          winnerParticipant,
+          matchScore
+        );
 
-        io.to(tournamentId).emit('tournament_updated', tournamentManager.sanitizeTournament(outcome.tournament));
+        if (outcome) {
+          io.to(tournamentId).emit('tournament_match_finished', {
+            tournament: tournamentManager.sanitizeTournament(outcome.tournament),
+            matchId: room.tournamentContext.matchId,
+            winner: winnerParticipant,
+            scores: matchScore,
+            tournamentCompleted: outcome.tournamentCompleted
+          });
 
-        // Si hay nuevos partidos bot vs bot listos para simular
-        runBotMatchesSimulation(outcome.tournament);
-      }
+          io.to(tournamentId).emit('tournament_updated', tournamentManager.sanitizeTournament(outcome.tournament));
+
+          // Si hay nuevos partidos bot vs bot listos para simular
+          runBotMatchesSimulation(outcome.tournament);
+        }
+      }, 2200);
     }
   } else {
     setTimeout(() => {

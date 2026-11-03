@@ -1532,7 +1532,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (tournament.status === 'lobby') {
       tournamentView.renderLobby(tournament, myUserId, undefined, network.clientId, savedPlayerName);
     } else {
-      tournamentView.renderBracket(tournament, myUserId, network.clientId, savedPlayerName);
+      const inGame = gameScreen && !gameScreen.classList.contains('hidden');
+      if (!inGame) {
+        tournamentView.renderBracket(tournament, myUserId, network.clientId, savedPlayerName);
+      }
     }
   });
 
@@ -1545,7 +1548,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   network.on('tournament_match_finished', ({ tournament, matchId, winner, scores, tournamentCompleted }) => {
     activeTournament = tournament;
-    tournamentView.renderBracket(tournament, myUserId, network.clientId, savedPlayerName);
+    const inGame = gameScreen && !gameScreen.classList.contains('hidden');
+    if (!inGame) {
+      tournamentView.renderBracket(tournament, myUserId, network.clientId, savedPlayerName);
+    }
   });
 
   network.on('tournament_error', ({ message }) => {
@@ -2147,6 +2153,13 @@ document.addEventListener('DOMContentLoaded', () => {
       rematchBtn.classList.add('hidden');
       rematchStatus.textContent = '';
       rematchStatus.classList.remove('rematch-requested-alert');
+      const isTournamentFinal = (activeTournament.status === 'completed') ||
+        (Array.isArray(activeTournament.bracket) && activeTournament.currentRoundIndex >= activeTournament.bracket.length - 1);
+      if (isTournamentFinal) {
+        returnBracketBtn.innerHTML = '🏆 Ver Podio y Entrega de Trofeo';
+      } else {
+        returnBracketBtn.innerHTML = 'Volver al Torneo ⚽';
+      }
       return;
     }
 
@@ -2250,25 +2263,47 @@ document.addEventListener('DOMContentLoaded', () => {
         gameOverTitle.textContent = `🏆 ¡${winnerName} se lleva el partido!`;
         gameOverSubtitle.textContent = 'Partidazo resuelto en la tanda.';
       } else if (iWon) {
-        gameOverTitle.innerHTML = '🏆 ¡¡HAS GANADO LA TANDA!!';
-        gameOverTitle.className = 'game-over-title victory';
-        if (data.isMathematicalVictory) {
-          gameOverSubtitle.textContent = isInTournament
-            ? '¡Victoria matemática! El rival ya no podía empatar. ¡Avanzas a la siguiente ronda!'
-            : '¡Victoria matemática conseguida! El rival ya no tenía tiros suficientes para empatar.';
+        const isTournamentFinal = isInTournament && activeTournament && (
+          activeTournament.status === 'completed' ||
+          (Array.isArray(activeTournament.bracket) && activeTournament.currentRoundIndex >= activeTournament.bracket.length - 1)
+        );
+
+        if (isTournamentFinal) {
+          gameOverTitle.innerHTML = '🏆 ¡¡ERES EL CAMPEÓN DEL TORNEO!!';
+          gameOverTitle.className = 'game-over-title victory';
+          gameOverSubtitle.textContent = '¡Has conquistado la Gran Final! Pulsa abajo para recibir tu trofeo y celebrar en el podio.';
         } else {
-          gameOverSubtitle.textContent = isInTournament ? '¡Avanzas a la siguiente ronda del torneo!' : '¡Precisión milimétrica y reflejos felinos!';
+          gameOverTitle.innerHTML = '🏆 ¡¡HAS GANADO LA TANDA!!';
+          gameOverTitle.className = 'game-over-title victory';
+          if (data.isMathematicalVictory) {
+            gameOverSubtitle.textContent = isInTournament
+              ? '¡Victoria matemática! El rival ya no podía empatar. ¡Avanzas a la siguiente ronda!'
+              : '¡Victoria matemática conseguida! El rival ya no tenía tiros suficientes para empatar.';
+          } else {
+            gameOverSubtitle.textContent = isInTournament ? '¡Avanzas a la siguiente ronda del torneo!' : '¡Precisión milimétrica y reflejos felinos!';
+          }
         }
         if (window.soundEngine) window.soundEngine.playCrowdCheer(true);
       } else {
-        gameOverTitle.innerHTML = '💔 DERROTA EN LOS PENALTIS';
-        gameOverTitle.className = 'game-over-title defeat';
-        if (data.isMathematicalVictory) {
-          gameOverSubtitle.textContent = isInTournament
-            ? 'Victoria matemática del rival al no quedar tiros para empatar. Puedes seguir como espectador.'
-            : 'Victoria matemática del rival: ya no quedaban tiros suficientes para empatar el marcador.';
+        const isTournamentFinal = isInTournament && activeTournament && (
+          activeTournament.status === 'completed' ||
+          (Array.isArray(activeTournament.bracket) && activeTournament.currentRoundIndex >= activeTournament.bracket.length - 1)
+        );
+
+        if (isTournamentFinal) {
+          gameOverTitle.innerHTML = '🥈 SUBCAMPEÓN DEL TORNEO';
+          gameOverTitle.className = 'game-over-title defeat';
+          gameOverSubtitle.textContent = 'Has caído con honor en la Gran Final. ¡Subcampeón del torneo! Pulsa abajo para ver el podio de campeones.';
         } else {
-          gameOverSubtitle.textContent = isInTournament ? 'Has quedado apeado del torneo, pero puedes seguir como espectador.' : 'Esta vez la suerte cayó del lado del rival.';
+          gameOverTitle.innerHTML = '💔 DERROTA EN LOS PENALTIS';
+          gameOverTitle.className = 'game-over-title defeat';
+          if (data.isMathematicalVictory) {
+            gameOverSubtitle.textContent = isInTournament
+              ? 'Victoria matemática del rival al no quedar tiros para empatar. Puedes seguir como espectador.'
+              : 'Victoria matemática del rival: ya no quedaban tiros suficientes para empatar el marcador.';
+          } else {
+            gameOverSubtitle.textContent = isInTournament ? 'Has quedado apeado del torneo, pero puedes seguir como espectador.' : 'Esta vez la suerte cayó del lado del rival.';
+          }
         }
       }
 
@@ -2305,6 +2340,9 @@ document.addEventListener('DOMContentLoaded', () => {
     showScreen(tournamentBracketScreen);
     if (activeTournament) {
       tournamentView.renderBracket(activeTournament, myUserId, network.clientId, savedPlayerName);
+      if (activeTournament.status === 'completed' && activeTournament.champion) {
+        tournamentView.showChampionModal(activeTournament);
+      }
     }
   });
 

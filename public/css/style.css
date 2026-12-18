@@ -4170,7 +4170,7 @@ body:has(#game-screen:not(.hidden)) .app-footer {
   }
 
   .toast {
-    bottom: 68px;
+    bottom: calc(96px + env(safe-area-inset-bottom, 0px));
     width: 92%;
     text-align: center;
     font-size: 0.85rem;

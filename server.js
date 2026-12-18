@@ -51,13 +51,15 @@ app.get('/api/info', (req, res) => {
   });
 });
 
-app.get('/healthz', (req, res) => {
+const healthHandler = (req, res) => {
   res.status(200).json({
     status: 'ok',
     rooms: rooms.size,
     tournaments: tournamentManager.tournaments.size
   });
-});
+};
+app.get('/api/health', healthHandler);
+app.get('/healthz', healthHandler);
 
 // Estado de las salas en memoria
 const rooms = new Map();

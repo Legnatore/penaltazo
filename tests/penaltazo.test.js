@@ -96,6 +96,9 @@ afterEach(() => {
 after(async () => {
   cleanupState();
   await new Promise((resolve) => io.close(resolve));
+  if (typeof server.closeAllConnections === 'function') {
+    server.closeAllConnections();
+  }
   if (server.listening) {
     await new Promise((resolve) => server.close(resolve));
   }
@@ -127,13 +130,15 @@ describe('Penaltazo - Pruebas automáticas', () => {
     assert.ok(!t.participants[0].name.includes('<') && !t.participants[0].name.includes('>') && t.participants[0].name.length <= 15);
   });
 
-  test('B1: endpoint /healthz responde 200 OK con status ok', async () => {
-    const res = await fetch(`${baseUrl}/healthz`);
-    assert.equal(res.status, 200);
-    const body = await res.json();
-    assert.equal(body.status, 'ok');
-    assert.equal(typeof body.rooms, 'number');
-    assert.equal(typeof body.tournaments, 'number');
+  test('B1: endpoints /api/health y /healthz responden 200 OK con status ok', async () => {
+    for (const ep of ['/api/health', '/healthz']) {
+      const res = await fetch(`${baseUrl}${ep}`);
+      assert.equal(res.status, 200, `${ep} debe devolver HTTP 200`);
+      const body = await res.json();
+      assert.equal(body.status, 'ok');
+      assert.equal(typeof body.rooms, 'number');
+      assert.equal(typeof body.tournaments, 'number');
+    }
   });
 
   test('A4: submit_choice rechaza coordenadas inválidas e impide sobrescribir elección', async () => {

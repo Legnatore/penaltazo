@@ -137,6 +137,14 @@ class TournamentView {
     return false;
   }
 
+  renderKitMiniBadge(kitKey) {
+    if (!kitKey || typeof window === 'undefined' || !window.PENALTAZO_KITS) return '';
+    const kit = window.PENALTAZO_KITS.getKit(kitKey);
+    const style = window.PENALTAZO_KITS.getMiniJerseyStyleString(kit.key);
+    const safeName = String(kit.name || '').replace(/"/g, '&quot;');
+    return `<span class="kit-mini-jersey mini-sm" style="${style}" title="Camiseta: ${safeName}" aria-label="Camiseta: ${safeName}"><span class="kit-mini-collar"></span></span>`;
+  }
+
   /**
    * Renderiza la sala de espera con las plazas y participantes actuales
    */
@@ -222,7 +230,7 @@ class TournamentView {
           slotEl.innerHTML = `
             <div class="participant-avatar">${p.isHost ? '👑' : '⚽'}</div>
             <div class="participant-info">
-              <span class="participant-name">${p.name} ${isMe ? '(Tú)' : ''}</span>
+              <span class="participant-name">${this.renderKitMiniBadge(p.kitKey)}${p.name} ${isMe ? '(Tú)' : ''}</span>
               <span class="participant-tag">${p.isHost ? 'Organizador' : 'Jugador'}</span>
             </div>
             <div class="participant-status ${p.connected ? 'online' : 'offline'}"></div>
@@ -387,6 +395,7 @@ class TournamentView {
         <div class="match-row ${p1IsWinner ? 'is-winner' : ''} ${match.winner && !p1IsWinner ? 'is-loser' : ''}">
           <div class="match-p-info">
             <span class="p-avatar">${p1 ? (p1.isBot ? '🤖' : '⚽') : '⚪'}</span>
+            ${p1 ? this.renderKitMiniBadge(p1.kitKey) : ''}
             <span class="p-name">${p1 ? p1.name : 'Por definir'}</span>
           </div>
           <span class="match-p-score ${isPlaying ? 'live-score' : ''}" data-score-for="p1">${p1ScoreText}</span>
@@ -395,6 +404,7 @@ class TournamentView {
         <div class="match-row ${p2IsWinner ? 'is-winner' : ''} ${match.winner && !p2IsWinner ? 'is-loser' : ''}">
           <div class="match-p-info">
             <span class="p-avatar">${p2 ? (p2.isBot ? '🤖' : '⚽') : '⚪'}</span>
+            ${p2 ? this.renderKitMiniBadge(p2.kitKey) : ''}
             <span class="p-name">${p2 ? p2.name : 'Por definir'}</span>
           </div>
           <span class="match-p-score ${isPlaying ? 'live-score' : ''}" data-score-for="p2">${p2ScoreText}</span>
@@ -456,12 +466,34 @@ class TournamentView {
     const p1Row = card.querySelector('.match-row:nth-child(1)');
     const p2Row = card.querySelector('.match-row:nth-child(2)');
 
+    const syncRowKitBadge = (rowEl, participant) => {
+      const infoEl = rowEl.querySelector('.match-p-info');
+      if (!infoEl) return;
+      const existingBadge = infoEl.querySelector('.kit-mini-jersey');
+      const nameNode = infoEl.querySelector('.p-name');
+      if (participant && participant.kitKey && typeof window !== 'undefined' && window.PENALTAZO_KITS) {
+        const kit = window.PENALTAZO_KITS.getKit(participant.kitKey);
+        if (existingBadge) {
+          existingBadge.style.setProperty('--mini-pattern', kit.jerseyPattern);
+          existingBadge.style.setProperty('--mini-sleeves', kit.sleeves);
+          existingBadge.style.setProperty('--mini-accent', kit.accent);
+          existingBadge.setAttribute('title', `Camiseta: ${kit.name}`);
+          existingBadge.setAttribute('aria-label', `Camiseta: ${kit.name}`);
+        } else if (nameNode) {
+          nameNode.insertAdjacentHTML('beforebegin', this.renderKitMiniBadge(participant.kitKey));
+        }
+      } else if (existingBadge) {
+        existingBadge.remove();
+      }
+    };
+
     if (p1Row) {
       p1Row.className = `match-row ${p1IsWinner ? 'is-winner' : ''} ${match.winner && !p1IsWinner ? 'is-loser' : ''}`;
       const nameEl = p1Row.querySelector('.p-name');
       if (nameEl) nameEl.textContent = p1 ? p1.name : 'Por definir';
       const avatarEl = p1Row.querySelector('.p-avatar');
       if (avatarEl) avatarEl.textContent = p1 ? (p1.isBot ? '🤖' : '⚽') : '⚪';
+      syncRowKitBadge(p1Row, p1);
 
       const scoreEl = p1Row.querySelector('[data-score-for="p1"]') || p1Row.querySelector('.match-p-score');
       if (scoreEl) {
@@ -488,6 +520,7 @@ class TournamentView {
       if (nameEl) nameEl.textContent = p2 ? p2.name : 'Por definir';
       const avatarEl = p2Row.querySelector('.p-avatar');
       if (avatarEl) avatarEl.textContent = p2 ? (p2.isBot ? '🤖' : '⚽') : '⚪';
+      syncRowKitBadge(p2Row, p2);
 
       const scoreEl = p2Row.querySelector('[data-score-for="p2"]') || p2Row.querySelector('.match-p-score');
       if (scoreEl) {

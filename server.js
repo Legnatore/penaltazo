@@ -4,6 +4,7 @@ const { Server } = require('socket.io');
 const os = require('os');
 const path = require('path');
 const tournamentManager = require('./tournament-manager');
+const kits = require('./public/js/kits');
 
 const app = express();
 const server = http.createServer(app);
@@ -43,6 +44,58 @@ app.get('/api/info', (req, res) => {
 // Estado de las salas en memoria
 const rooms = new Map();
 
+function ensureDistinctRoomKits(room, { forceRefresh = false } = {}) {
+  if (!room || !Array.isArray(room.players)) return;
+  const p1 = room.players.find(p => p.role === 'P1');
+  const p2 = room.players.find(p => p.role === 'P2');
+  if (!p1 || !p2) return;
+
+  if (room.tournamentContext) {
+    const p1Source = room.tournamentContext.p1Data;
+    const p2Source = room.tournamentContext.p2Data;
+    if (p1Source && kits.isValidKitKey(p1Source.kitKey)) {
+      p1.kitKey = p1Source.kitKey;
+    }
+    if (p2Source && kits.isValidKitKey(p2Source.kitKey)) {
+      p2.kitKey = p2Source.kitKey;
+    }
+    if (!kits.isValidKitKey(p1.kitKey)) {
+      const p2Family = kits.isValidKitKey(p2.kitKey) ? [kits.TEAM_KITS[p2.kitKey].colorFamily] : [];
+      p1.kitKey = kits.pickDistinctKit(kits.isValidKitKey(p2.kitKey) ? [p2.kitKey] : [], p2Family);
+    }
+    if (!kits.isValidKitKey(p2.kitKey) || p2.kitKey === p1.kitKey) {
+      const p1Family = [kits.TEAM_KITS[p1.kitKey].colorFamily];
+      p2.kitKey = kits.pickDistinctKit([p1.kitKey], p1Family);
+    }
+    return;
+  }
+
+  if (forceRefresh) {
+    const [k1, k2] = kits.pickRandomKitPair();
+    p1.kitKey = k1;
+    p2.kitKey = k2;
+    return;
+  }
+
+  const hasValidP1 = kits.isValidKitKey(p1.kitKey);
+  const hasValidP2 = kits.isValidKitKey(p2.kitKey);
+
+  if (!hasValidP1 && !hasValidP2) {
+    const [k1, k2] = kits.pickRandomKitPair();
+    p1.kitKey = k1;
+    p2.kitKey = k2;
+  } else if (hasValidP1 && !hasValidP2) {
+    const p1Family = [kits.TEAM_KITS[p1.kitKey].colorFamily];
+    p2.kitKey = kits.pickDistinctKit([p1.kitKey], p1Family);
+  } else if (!hasValidP1 && hasValidP2) {
+    const p2Family = [kits.TEAM_KITS[p2.kitKey].colorFamily];
+    p1.kitKey = kits.pickDistinctKit([p2.kitKey], p2Family);
+  } else if (p1.kitKey === p2.kitKey) {
+    const p1Family = [kits.TEAM_KITS[p1.kitKey].colorFamily];
+    p2.kitKey = kits.pickDistinctKit([p1.kitKey], p1Family);
+  }
+}
+
 function generateRoomId() {
   const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   const numbers = '23456789';
@@ -59,7 +112,7 @@ function createNewGameRoom(roomId, penaltiesPerPlayer = 5) {
   const basePenalties = [0, 3, 5].includes(Number(penaltiesPerPlayer)) ? Number(penaltiesPerPlayer) : 5;
   return {
     id: roomId,
-    players: [], // [{ id, clientId, role: 'P1'|'P2', name, connected: true, isBot: false }]
+    players: [], // [{ id, clientId, role: 'P1'|'P2', name, connected: true, isBot: false, kitKey: null }]
     spectators: [],
     challengerQueue: [], // [{ id, clientId, name, connected: true }] -> Cola para Modo "Rey de la Pista"
     state: 'waiting', // 'waiting', 'playing', 'resolving', 'game_over'
@@ -212,12 +265,12 @@ io.on('connection', (socket) => {
       // 2. No hay P1 todavía -> asignar P1
       playerRole = 'P1';
       const name = (playerName && playerName.trim()) || 'Jugador 1';
-      room.players.push({ id: socket.id, clientId: clientId || socket.id, role: 'P1', name, connected: true, isBot: false });
+      room.players.push({ id: socket.id, clientId: clientId || socket.id, role: 'P1', name, connected: true, isBot: false, kitKey: null });
     } else if (!existingP2) {
       // 3. Ya existe P1 (incluso si P1 está temporalmente en segundo plano enviando el enlace por WhatsApp) -> asignar P2 al invitado
       playerRole = 'P2';
       const name = (playerName && playerName.trim()) || 'Jugador 2';
-      room.players.push({ id: socket.id, clientId: clientId || socket.id, role: 'P2', name, connected: true, isBot: false });
+      room.players.push({ id: socket.id, clientId: clientId || socket.id, role: 'P2', name, connected: true, isBot: false, kitKey: null });
     } else if (!existingP1.connected) {
       // 4. Ambos existían pero P1 se desconectó y entra un jugador nuevo
       playerRole = 'P1';
@@ -225,6 +278,7 @@ io.on('connection', (socket) => {
       existingP1.id = socket.id;
       existingP1.clientId = clientId || socket.id;
       existingP1.name = (playerName && playerName.trim()) || 'Jugador 1';
+      existingP1.kitKey = null;
       existingP1.connected = true;
     } else if (!existingP2.connected) {
       // 5. Ambos existían pero P2 se desconectó y entra un jugador nuevo
@@ -233,6 +287,7 @@ io.on('connection', (socket) => {
       existingP2.id = socket.id;
       existingP2.clientId = clientId || socket.id;
       existingP2.name = (playerName && playerName.trim()) || 'Jugador 2';
+      existingP2.kitKey = null;
       existingP2.connected = true;
     } else {
       // 6. Modo "Rey de la Pista": ambos puestos están ocupados -> entra como retador en cola y espectador en directo
@@ -394,7 +449,8 @@ io.on('connection', (socket) => {
           role: loserRole,
           name: nextChallenger.name,
           connected: true,
-          isBot: false
+          isBot: false,
+          kitKey: null
         };
       }
 
@@ -579,7 +635,8 @@ io.on('connection', (socket) => {
         role: 'P1',
         name: match.p1.name,
         connected: true,
-        isBot: true
+        isBot: true,
+        kitKey: match.p1.kitKey || null
       });
     }
 
@@ -591,7 +648,8 @@ io.on('connection', (socket) => {
         role: 'P2',
         name: match.p2.name,
         connected: true,
-        isBot: true
+        isBot: true,
+        kitKey: match.p2.kitKey || null
       });
     }
 
@@ -606,11 +664,13 @@ io.on('connection', (socket) => {
           role: myRoleAssigned,
           name: humanData ? humanData.name : (playerName || 'Jugador'),
           connected: true,
-          isBot: false
+          isBot: false,
+          kitKey: (humanData && humanData.kitKey) || null
         });
       } else {
         existingHuman.id = socket.id;
         if (clientId) existingHuman.clientId = clientId;
+        if (humanData && humanData.kitKey) existingHuman.kitKey = humanData.kitKey;
         existingHuman.connected = true;
       }
     }
@@ -708,6 +768,7 @@ function startNewGame(room) {
   room.rematchVotes.clear();
 
   scheduleTurnTimer(room);
+  ensureDistinctRoomKits(room);
 
   const { shooterRole, keeperRole } = getTurnRoles(room.turnIndex);
 
@@ -943,6 +1004,9 @@ function resolveTurn(room) {
 }
 
 function resetGameForRematch(room) {
+  if (!room.tournamentContext) {
+    ensureDistinctRoomKits(room, { forceRefresh: true });
+  }
   startNewGame(room);
 }
 
@@ -954,7 +1018,8 @@ function sanitizeRoomForClient(room) {
       role: p.role,
       name: p.name,
       connected: p.connected,
-      isBot: p.isBot
+      isBot: p.isBot,
+      kitKey: p.kitKey || null
     })),
     challengerQueue: (room.challengerQueue || [])
       .filter(c => c.connected !== false)

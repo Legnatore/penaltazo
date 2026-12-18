@@ -303,16 +303,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const safePlayerName = sanitizePlayerNickname(parsed.p, 'Colega');
       const safeKit = typeof parsed.k === 'string' ? parsed.k.replace(/[^a-z0-9_-]/gi, '').slice(0, 20) : null;
-      const safeNumber = (Number.isInteger(Number(parsed.n)) && Number(parsed.n) >= 1 && Number(parsed.n) <= 99)
-        ? Number(parsed.n)
-        : null;
 
       return {
         p: safePlayerName,
         s: sanitizedShots,
         d: sanitizedDives,
-        k: safeKit,
-        n: safeNumber
+        k: safeKit
       };
     } catch (err) {
       console.warn('Enlace de desafío asíncrono inválido o corrupto:', err);
@@ -718,277 +714,131 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // --- PERSONALIZACIÓN DE EQUIPOS Y TEMAS VISUALES ---
-  const DEFAULT_LOCAL_KIT = {
-    key: 'default',
-    name: 'Celeste Titular',
-    primary: '#0284c7',
-    secondary: '#ffffff',
-    accent: '#facc15',
-    shorts: '#1e3a8a',
-    numColor: '#ffffff'
-  };
+  // --- CAMISETAS ALEATORIAS INSPIRADAS EN EQUIPOS REALES (SIN DORSALES) Y TEMAS VISUALES ---
+  try {
+    localStorage.removeItem('penaltazo_team_kit');
+  } catch (e) {}
+  document.body.removeAttribute('data-kit');
 
-  const TEAM_KITS = {
-    default: null,
-    carbayon: {
-      key: 'carbayon',
-      name: 'Azul Carbayón',
-      primary: '#003399',
-      secondary: '#ffffff',
-      accent: '#facc15',
-      shorts: '#ffffff',
-      numColor: '#facc15'
-    },
-    rojiblanco: {
-      key: 'rojiblanco',
-      name: 'Rojiblanco',
-      primary: '#dc2626',
-      secondary: '#ffffff',
-      accent: '#1e3a8a',
-      shorts: '#1e3a8a',
-      numColor: '#ffffff'
-    },
-    blaugrana: {
-      key: 'blaugrana',
-      name: 'Blaugrana',
-      primary: '#991b1b',
-      secondary: '#1e3a8a',
-      accent: '#facc15',
-      shorts: '#1e3a8a',
-      numColor: '#facc15'
-    },
-    merengue: {
-      key: 'merengue',
-      name: 'Blanco Real',
-      primary: '#f8fafc',
-      secondary: '#cbd5e1',
-      accent: '#d97706',
-      shorts: '#1e293b',
-      numColor: '#facc15'
-    },
-    verdiblanco: {
-      key: 'verdiblanco',
-      name: 'Verdiblanco',
-      primary: '#16a34a',
-      secondary: '#ffffff',
-      accent: '#facc15',
-      shorts: '#14532d',
-      numColor: '#ffffff'
-    },
-    aurinegro: {
-      key: 'aurinegro',
-      name: 'Aurinegro',
-      primary: '#facc15',
-      secondary: '#0f172a',
-      accent: '#f97316',
-      shorts: '#0f172a',
-      numColor: '#ffffff'
-    },
-    naranja: {
-      key: 'naranja',
-      name: 'Naranja Mecánica',
-      primary: '#f97316',
-      secondary: '#ea580c',
-      accent: '#facc15',
-      shorts: '#0f172a',
-      numColor: '#ffffff'
-    },
-    violeta: {
-      key: 'violeta',
-      name: 'Violeta Imperial',
-      primary: '#7c3aed',
-      secondary: '#ffffff',
-      accent: '#facc15',
-      shorts: '#1e1b4b',
-      numColor: '#facc15'
+  const kitsCatalog = window.PENALTAZO_KITS;
+  const initialPair = kitsCatalog ? kitsCatalog.pickRandomKitPair() : ['carbayon', 'naranja'];
+  let matchKits = { P1: initialPair[0], P2: initialPair[1] };
+
+  function getKitForRole(role) {
+    const fallbackKey = role === 'P2' ? 'naranja' : 'carbayon';
+    const key = matchKits[role] || fallbackKey;
+    return kitsCatalog ? kitsCatalog.getKit(key) : {
+      key: fallbackKey,
+      name: role === 'P2' ? 'Naranja Mecánica' : 'Azul Real',
+      primary: role === 'P2' ? '#fb923c' : '#0052cc',
+      secondary: role === 'P2' ? '#ea580c' : '#003580',
+      sleeves: role === 'P2' ? '#fb923c' : '#0052cc',
+      accent: role === 'P2' ? '#0f172a' : '#facc15',
+      shorts: role === 'P2' ? '#0f172a' : '#ffffff',
+      sockTop: role === 'P2' ? '#0f172a' : '#facc15',
+      sockMain: role === 'P2' ? '#ea580c' : '#003580',
+      jerseyPattern: role === 'P2'
+        ? 'linear-gradient(135deg, #fb923c 0%, #ea580c 100%)'
+        : 'linear-gradient(135deg, #0052cc 0%, #003580 100%)',
+      scoreBg: role === 'P2'
+        ? 'linear-gradient(180deg, #fb923c 0%, #ea580c 100%)'
+        : 'linear-gradient(180deg, #0052cc 0%, #003580 100%)',
+      scoreColor: role === 'P2' ? '#0f172a' : '#facc15'
+    };
+  }
+
+  function syncMatchKitsFromRoomState(roomState) {
+    if (!roomState || !Array.isArray(roomState.players)) return;
+    const p1 = roomState.players.find(p => p.role === 'P1');
+    const p2 = roomState.players.find(p => p.role === 'P2');
+    const p1Key = (p1 && kitsCatalog && kitsCatalog.isValidKitKey(p1.kitKey)) ? p1.kitKey : null;
+    const p2Key = (p2 && kitsCatalog && kitsCatalog.isValidKitKey(p2.kitKey)) ? p2.kitKey : null;
+
+    if (p1Key && p2Key && p1Key !== p2Key) {
+      matchKits = { P1: p1Key, P2: p2Key };
+    } else if (p1Key) {
+      const p1Fam = [kitsCatalog.TEAM_KITS[p1Key].colorFamily];
+      matchKits = { P1: p1Key, P2: kitsCatalog.pickDistinctKit([p1Key], p1Fam) };
+    } else if (p2Key) {
+      const p2Fam = [kitsCatalog.TEAM_KITS[p2Key].colorFamily];
+      matchKits = { P1: kitsCatalog.pickDistinctKit([p2Key], p2Fam), P2: p2Key };
+    } else if (!matchKits.P1 || !matchKits.P2 || matchKits.P1 === matchKits.P2) {
+      const [k1, k2] = kitsCatalog.pickRandomKitPair();
+      matchKits = { P1: k1, P2: k2 };
     }
-  };
+  }
 
-  const RIVAL_KIT_KEYS = ['carbayon', 'rojiblanco', 'blaugrana', 'merengue', 'verdiblanco', 'aurinegro', 'naranja', 'violeta'];
-
-  // Estado persistente de dorsales y equipaciones por partida y por torneo
-  let currentTournamentVisualId = null;
-  let myTournamentJerseyNumber = null;
-  const tournamentParticipantVisuals = new Map(); // nombre -> { kitKey, jerseyNumber }
-
-  let myCurrentMatchNumber = 1;
-  let rivalCurrentMatchNumber = 13;
-  let rivalCurrentMatchKitKey = 'naranja';
-
-  function generateRandomJerseyNumber(excludeNumber = null) {
-    let num = Math.floor(Math.random() * 99) + 1;
-    while (excludeNumber !== null && num === excludeNumber) {
-      num = Math.floor(Math.random() * 99) + 1;
+  function applyMiniJerseyBadge(el, kit) {
+    if (!el || !kit) return;
+    el.style.setProperty('--mini-pattern', kit.jerseyPattern);
+    el.style.setProperty('--mini-sleeves', kit.sleeves);
+    el.style.setProperty('--mini-accent', kit.accent);
+    el.setAttribute('title', `Camiseta: ${kit.name}`);
+    if (!el.querySelector('.kit-mini-collar')) {
+      const collar = document.createElement('span');
+      collar.className = 'kit-mini-collar';
+      el.appendChild(collar);
     }
-    return num;
   }
 
-  function getMySelectedKitKey() {
-    const teamKitSelectEl = document.getElementById('team-kit-select');
-    return (teamKitSelectEl && teamKitSelectEl.value) || localStorage.getItem('penaltazo_team_kit') || 'default';
-  }
+  function updateScoreboardKitVisuals() {
+    const p1Kit = getKitForRole('P1');
+    const p2Kit = getKitForRole('P2');
 
-  function getMyActiveKitObject() {
-    const key = getMySelectedKitKey();
-    return TEAM_KITS[key] || DEFAULT_LOCAL_KIT;
-  }
+    applyMiniJerseyBadge(document.getElementById('p1-kit-badge'), p1Kit);
+    applyMiniJerseyBadge(document.getElementById('p2-kit-badge'), p2Kit);
 
-  function pickRandomDistinctKitKey(myKitKey) {
-    const candidates = RIVAL_KIT_KEYS.filter(k => k !== myKitKey);
-    return candidates[Math.floor(Math.random() * candidates.length)] || 'naranja';
-  }
-
-  function getRivalActiveKitObject() {
-    const myKey = getMySelectedKitKey();
-    if (!rivalCurrentMatchKitKey || rivalCurrentMatchKitKey === myKey) {
-      rivalCurrentMatchKitKey = pickRandomDistinctKitKey(myKey);
+    const p1ScoreBox = document.querySelector('.team-p1 .team-score');
+    const p2ScoreBox = document.querySelector('.team-p2 .team-score');
+    if (p1ScoreBox) {
+      p1ScoreBox.style.background = p1Kit.scoreBg;
+      p1ScoreBox.style.color = p1Kit.scoreColor;
     }
-    return TEAM_KITS[rivalCurrentMatchKitKey] || TEAM_KITS.naranja;
-  }
-
-  function initMatchVisualIdentities(roomState) {
-    const myKey = getMySelectedKitKey();
-    const rivalRole = (myRole === 'P2') ? 'P1' : 'P2';
-    const rivalPlayerObj = (roomState && roomState.players) ? roomState.players.find(p => p.role === rivalRole) : null;
-    const rivalNameKey = (rivalPlayerObj && rivalPlayerObj.name) ? rivalPlayerObj.name : (playerNames[rivalRole] || 'Rival');
-
-    if (isInTournament && activeTournament) {
-      // En un torneo: el jugador local y cada participante mantienen el mismo dorsal y equipación todo el torneo
-      if (currentTournamentVisualId !== activeTournament.id || !myTournamentJerseyNumber) {
-        currentTournamentVisualId = activeTournament.id;
-        myTournamentJerseyNumber = generateRandomJerseyNumber();
-        tournamentParticipantVisuals.clear();
-      }
-      myCurrentMatchNumber = myTournamentJerseyNumber;
-
-      if (!tournamentParticipantVisuals.has(rivalNameKey)) {
-        tournamentParticipantVisuals.set(rivalNameKey, {
-          kitKey: pickRandomDistinctKitKey(myKey),
-          jerseyNumber: generateRandomJerseyNumber(myCurrentMatchNumber)
-        });
-      }
-      const rivalVisual = tournamentParticipantVisuals.get(rivalNameKey);
-      rivalCurrentMatchNumber = rivalVisual.jerseyNumber;
-      rivalCurrentMatchKitKey = rivalVisual.kitKey === myKey ? pickRandomDistinctKitKey(myKey) : rivalVisual.kitKey;
-    } else {
-      // En partida 1v1, desafío asíncrono o contra la IA: dorsal y equipación mantenidos toda la tanda
-      myCurrentMatchNumber = generateRandomJerseyNumber();
-      if (network.mode === 'async_play' && network.asyncChallenger) {
-        const chalKit = network.asyncChallenger.k;
-        const chalNum = network.asyncChallenger.n;
-        rivalCurrentMatchNumber = (Number.isInteger(chalNum) && chalNum >= 1 && chalNum <= 99)
-          ? chalNum
-          : generateRandomJerseyNumber(myCurrentMatchNumber);
-        rivalCurrentMatchKitKey = (chalKit && TEAM_KITS[chalKit] && chalKit !== myKey)
-          ? chalKit
-          : pickRandomDistinctKitKey(myKey);
-      } else {
-        rivalCurrentMatchNumber = generateRandomJerseyNumber(myCurrentMatchNumber);
-        rivalCurrentMatchKitKey = pickRandomDistinctKitKey(myKey);
-      }
+    if (p2ScoreBox) {
+      p2ScoreBox.style.background = p2Kit.scoreBg;
+      p2ScoreBox.style.color = p2Kit.scoreColor;
     }
   }
 
   function updateActiveKeeperAppearance(keeperRole = currentKeeperRole) {
     const keeperEl = document.getElementById('animated-keeper');
-    const keeperNumberEl = document.getElementById('keeper-jersey-number');
     if (!keeperEl) return;
 
-    const isLocalPlayerInGoal = (myRole === 'spectator')
-      ? (keeperRole === 'P1')
-      : (keeperRole === myRole);
-
-    const activeKit = isLocalPlayerInGoal ? getMyActiveKitObject() : getRivalActiveKitObject();
-    const activeNumber = isLocalPlayerInGoal ? myCurrentMatchNumber : rivalCurrentMatchNumber;
-
+    const activeKit = getKitForRole(keeperRole === 'P2' ? 'P2' : 'P1');
     keeperEl.style.setProperty('--keeper-primary', activeKit.primary);
     keeperEl.style.setProperty('--keeper-secondary', activeKit.secondary);
+    keeperEl.style.setProperty('--keeper-sleeves', activeKit.sleeves);
     keeperEl.style.setProperty('--keeper-accent', activeKit.accent);
     keeperEl.style.setProperty('--keeper-shorts', activeKit.shorts);
-    keeperEl.style.setProperty('--keeper-num-color', activeKit.numColor || '#ffffff');
+    keeperEl.style.setProperty('--keeper-sock-top', activeKit.sockTop);
+    keeperEl.style.setProperty('--keeper-sock-main', activeKit.sockMain);
+    keeperEl.style.setProperty('--keeper-pattern', activeKit.jerseyPattern);
 
     const povGlovesEl = document.getElementById('keeper-pov-gloves');
     if (povGlovesEl) {
       povGlovesEl.style.setProperty('--keeper-accent', activeKit.accent);
     }
 
-    if (keeperNumberEl) {
-      keeperNumberEl.textContent = String(activeNumber);
-    }
-
-    // Colorear también las cajas de marcador P1 y P2 con los colores de cada uno para coherencia visual
-    const p1ScoreBox = document.querySelector('.team-p1 .team-score');
-    const p2ScoreBox = document.querySelector('.team-p2 .team-score');
-    const myKit = getMyActiveKitObject();
-    const rivKit = getRivalActiveKitObject();
-    const p1Kit = (myRole === 'P2') ? rivKit : myKit;
-    const p2Kit = (myRole === 'P2') ? myKit : rivKit;
-
-    if (p1ScoreBox) {
-      p1ScoreBox.style.background = `linear-gradient(180deg, ${p1Kit.primary} 0%, ${p1Kit.shorts} 140%)`;
-      p1ScoreBox.style.color = p1Kit.accent;
-    }
-    if (p2ScoreBox) {
-      p2ScoreBox.style.background = `linear-gradient(180deg, ${p2Kit.primary} 0%, ${p2Kit.shorts} 140%)`;
-      p2ScoreBox.style.color = p2Kit.accent;
-    }
+    updateScoreboardKitVisuals();
   }
 
   function updateActiveShooterAppearance(shooterRole = currentShooterRole) {
     const shooterEl = document.getElementById('animated-shooter');
-    const shooterNumberEl = document.getElementById('shooter-jersey-number');
     if (!shooterEl) return;
 
-    const isLocalShooter = (myRole === 'spectator')
-      ? (shooterRole === 'P1')
-      : (shooterRole === myRole);
-
-    const activeKit = isLocalShooter ? getMyActiveKitObject() : getRivalActiveKitObject();
-    const activeNumber = isLocalShooter ? myCurrentMatchNumber : rivalCurrentMatchNumber;
-
+    const activeKit = getKitForRole(shooterRole === 'P2' ? 'P2' : 'P1');
     shooterEl.style.setProperty('--shooter-primary', activeKit.primary);
     shooterEl.style.setProperty('--shooter-secondary', activeKit.secondary);
+    shooterEl.style.setProperty('--shooter-sleeves', activeKit.sleeves);
     shooterEl.style.setProperty('--shooter-accent', activeKit.accent);
     shooterEl.style.setProperty('--shooter-shorts', activeKit.shorts);
-    shooterEl.style.setProperty('--shooter-num-color', activeKit.numColor || '#ffffff');
-
-    if (shooterNumberEl) {
-      shooterNumberEl.textContent = String(activeNumber);
-    }
+    shooterEl.style.setProperty('--shooter-sock-top', activeKit.sockTop);
+    shooterEl.style.setProperty('--shooter-sock-main', activeKit.sockMain);
+    shooterEl.style.setProperty('--shooter-pattern', activeKit.jerseyPattern);
   }
 
-  function applyTeamKit(kitKey) {
-    const root = document.documentElement;
-    const kit = TEAM_KITS[kitKey];
-    if (!kit) {
-      document.body.removeAttribute('data-kit');
-      root.style.removeProperty('--team-primary');
-      root.style.removeProperty('--team-secondary');
-      root.style.removeProperty('--team-accent');
-      root.style.removeProperty('--team-shorts');
-      updateActiveKeeperAppearance(currentKeeperRole);
-      return;
-    }
-    document.body.setAttribute('data-kit', kitKey);
-    root.style.setProperty('--team-primary', kit.primary);
-    root.style.setProperty('--team-secondary', kit.secondary);
-    root.style.setProperty('--team-accent', kit.accent);
-    root.style.setProperty('--team-shorts', kit.shorts);
-    updateActiveKeeperAppearance(currentKeeperRole);
-  }
-
-  const teamKitSelect = document.getElementById('team-kit-select');
-  const savedKit = localStorage.getItem('penaltazo_team_kit') || 'default';
-  applyTeamKit(savedKit);
-  if (teamKitSelect) {
-    teamKitSelect.value = savedKit;
-    teamKitSelect.addEventListener('change', () => {
-      const selectedKit = teamKitSelect.value || 'default';
-      applyTeamKit(selectedKit);
-      localStorage.setItem('penaltazo_team_kit', selectedKit);
-    });
-  }
+  updateActiveKeeperAppearance(currentKeeperRole);
+  updateActiveShooterAppearance(currentShooterRole);
 
   const themeSelect = document.getElementById('theme-select');
   const VALID_THEMES = ['pcfutbol', 'sensible', 'claro', 'oscuro', 'oficina'];
@@ -1166,9 +1016,8 @@ document.addEventListener('DOMContentLoaded', () => {
     isInTournament = false;
     activeTournament = null;
     myRole = 'P1';
-    myCurrentMatchNumber = generateRandomJerseyNumber();
-    rivalCurrentMatchNumber = generateRandomJerseyNumber(myCurrentMatchNumber);
-    rivalCurrentMatchKitKey = pickRandomDistinctKitKey(getMySelectedKitKey());
+    const [k1, k2] = kitsCatalog ? kitsCatalog.pickRandomKitPair() : ['carbayon', 'naranja'];
+    matchKits = { P1: k1, P2: k2 };
 
     gameOverModal.classList.add('hidden');
     if (asyncShareModal) asyncShareModal.classList.add('hidden');
@@ -1201,8 +1050,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     playerNames.P1 = playerName;
     playerNames.P2 = 'Tu Colega';
-    scoreboard.updatePlayerNames(`#${myCurrentMatchNumber} ${playerName} (Tus Tiros)`, '🧤 Tus Paradas');
+    scoreboard.updatePlayerNames(`${playerName} (Tus Tiros)`, '🧤 Tus Paradas');
     updateActiveKeeperAppearance('P2');
+    updateScoreboardKitVisuals();
 
     if (h2hCounterBadge) {
       h2hCounterBadge.innerHTML = '⚔️ <strong>Modo Desafío Asíncrono</strong> • Graba tus 5 tiros y tus 5 paradas';
@@ -1290,8 +1140,7 @@ document.addEventListener('DOMContentLoaded', () => {
       p: challengerName,
       s: recordedShots,
       d: recordedDives,
-      k: getMySelectedKitKey(),
-      n: myCurrentMatchNumber
+      k: matchKits.P1
     });
 
     let baseUrl = window.location.origin;
@@ -1502,11 +1351,6 @@ document.addEventListener('DOMContentLoaded', () => {
     isInTournament = true;
     activeTournament = tournament;
     myUserId = myId;
-    if (currentTournamentVisualId !== tournament.id) {
-      currentTournamentVisualId = tournament.id;
-      myTournamentJerseyNumber = generateRandomJerseyNumber();
-      tournamentParticipantVisuals.clear();
-    }
     sessionStorage.setItem('penaltazo_active_tournament', tournament.id);
 
     headerRoomBadge.textContent = `Torneo: ${tournament.id}`;
@@ -1721,7 +1565,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   network.on('role_swapped', ({ myNewRole, newChallengerName, roomState }) => {
     myRole = myNewRole;
-    if (roomState) updateMatchMetaBar(roomState);
+    if (roomState) {
+      syncMatchKitsFromRoomState(roomState);
+      updateMatchMetaBar(roomState);
+    }
     showToast(`👑 ¡Modo Rey de la Pista! Entra ${newChallengerName} a retar al campeón.`);
     setCommentatorText(`👑 ¡Salta al césped un nuevo retador: ${newChallengerName} busca destronar al Rey de la Pista!`, 'goal');
   });
@@ -1737,6 +1584,9 @@ document.addEventListener('DOMContentLoaded', () => {
       currentPenaltiesPerPlayer = penaltiesPerPlayer;
     } else if (roomState && roomState.penaltiesPerPlayer !== undefined) {
       currentPenaltiesPerPlayer = roomState.penaltiesPerPlayer;
+    }
+    if (roomState) {
+      syncMatchKitsFromRoomState(roomState);
     }
 
     const amIShooter = (myRole === shooterRole);
@@ -1800,15 +1650,13 @@ document.addEventListener('DOMContentLoaded', () => {
       const p2 = roomState.players.find(p => p.role === 'P2');
       if (p1 && p1.name) playerNames.P1 = p1.name;
       if (p2 && p2.name) playerNames.P2 = p2.name;
-      const p1Num = (myRole === 'P2') ? rivalCurrentMatchNumber : myCurrentMatchNumber;
-      const p2Num = (myRole === 'P2') ? myCurrentMatchNumber : rivalCurrentMatchNumber;
       scoreboard.updatePlayerNames(
-        p1 ? `#${p1Num} ${p1.role === myRole ? `${p1.name} (Tú)` : p1.name}` : `#${p1Num} Jugador 1`,
-        p2 ? `#${p2Num} ${p2.role === myRole ? `${p2.name} (Tú)` : p2.name}` : `#${p2Num} Jugador 2`
+        p1 ? (p1.role === myRole ? `${p1.name} (Tú)` : p1.name) : 'Jugador 1',
+        p2 ? (p2.role === myRole ? `${p2.name} (Tú)` : p2.name) : 'Jugador 2'
       );
     }
 
-    // Actualizar la equipación y el dorsal del portero y del tirador según el turno
+    // Actualizar las camisetas aleatorias del portero y del tirador según el turno (sin dorsales)
     updateActiveKeeperAppearance(keeperRole);
     updateActiveShooterAppearance(shooterRole);
 
@@ -1897,6 +1745,7 @@ document.addEventListener('DOMContentLoaded', () => {
       activeTournament = null;
     }
     if (roomState) {
+      syncMatchKitsFromRoomState(roomState);
       updateMatchMetaBar(roomState);
     }
     headerRoomBadge.textContent = tournamentContext ? `Partido de Torneo` : `Sala: ${roomId}`;
@@ -2020,8 +1869,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (p1 && p1.name) playerNames.P1 = p1.name;
       if (p2 && p2.name) playerNames.P2 = p2.name;
     }
-    if (!data || !data.turnIndex || data.turnIndex === 0) {
-      initMatchVisualIdentities(data ? data.roomState : null);
+    if (data && data.roomState) {
+      syncMatchKitsFromRoomState(data.roomState);
     }
     showScreen(gameScreen);
     if (window.soundEngine) {

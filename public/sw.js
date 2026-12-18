@@ -1,7 +1,7 @@
 /**
  * Service Worker de ¡PENALTAZO! (PWA Offline-First para modo práctica vs IA)
  */
-const CACHE_NAME = 'penaltazo-pwa-v6.2';
+const CACHE_NAME = 'penaltazo-pwa-v6.3';
 const CORE_ASSETS = [
   '/',
   '/index.html',
@@ -18,6 +18,7 @@ const CORE_ASSETS = [
   '/js/goal-grid.js',
   '/js/animation.js',
   '/js/scoreboard.js',
+  '/js/kits.js',
   '/js/tournament.js',
   '/js/network.js',
   '/js/main.js',

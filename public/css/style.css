@@ -2005,16 +2005,6 @@ body:has(#game-screen:not(.hidden)) .app-footer {
   border-radius: 0 0 6px 6px;
 }
 
-.keeper-jersey-number {
-  font-family: 'Teko', sans-serif;
-  font-size: 1.45rem;
-  font-weight: 700;
-  color: #ffffff;
-  line-height: 1;
-  margin-top: 3px;
-  text-shadow: 0 1px 2px #0f172a;
-}
-
 .keeper-arm {
   position: absolute;
   top: 4px;
@@ -2236,7 +2226,7 @@ body:has(#game-screen:not(.hidden)) .app-footer {
   position: relative;
   width: 38px;
   height: 40px;
-  background: linear-gradient(135deg, var(--shooter-primary, #ef4444) 0%, var(--shooter-secondary, #b91c1c) 100%);
+  background: var(--shooter-pattern, linear-gradient(135deg, var(--shooter-primary, #ef4444) 0%, var(--shooter-secondary, #b91c1c) 100%));
   border-radius: 8px 8px 4px 4px;
   margin-top: -2px;
   display: flex;
@@ -2256,22 +2246,12 @@ body:has(#game-screen:not(.hidden)) .app-footer {
   border-radius: 0 0 5px 5px;
 }
 
-.shooter-jersey-number {
-  font-family: 'Teko', sans-serif;
-  font-size: 1.4rem;
-  font-weight: 700;
-  color: var(--shooter-num-color, #ffffff);
-  line-height: 1;
-  margin-top: 2px;
-  text-shadow: 0 1px 2px #0f172a;
-}
-
 .shooter-arm {
   position: absolute;
   top: 4px;
   width: 28px;
   height: 9px;
-  background: var(--shooter-primary, #ef4444);
+  background: var(--shooter-sleeves, var(--shooter-primary, #ef4444));
   border: 1.5px solid #0f172a;
   border-radius: 5px;
   display: flex;
@@ -2343,7 +2323,7 @@ body:has(#game-screen:not(.hidden)) .app-footer {
 .shooter-sock {
   width: 9px;
   height: 16px;
-  background: var(--shooter-primary, #ef4444);
+  background: linear-gradient(180deg, var(--shooter-sock-top, #ffffff) 0%, var(--shooter-sock-top, #ffffff) 35%, var(--shooter-sock-main, var(--shooter-primary, #ef4444)) 35%, var(--shooter-sock-main, var(--shooter-primary, #ef4444)) 100%);
   border: 1px solid #0f172a;
   border-radius: 2px;
 }
@@ -3648,7 +3628,6 @@ body:has(#game-screen:not(.hidden)) .app-footer {
     white-space: nowrap;
   }
 
-  .kit-select,
   .theme-select {
     font-size: 0.74rem;
     padding: 0.25rem 0.45rem;
@@ -3657,7 +3636,6 @@ body:has(#game-screen:not(.hidden)) .app-footer {
   }
 
   /* Durante la partida en móvil, ocultar selectores secundarios para máxima limpieza y evitar desbordamiento */
-  body:has(#game-screen:not(.hidden)) .kit-selector-wrapper,
   body:has(#game-screen:not(.hidden)) .theme-selector-wrapper,
   body:has(#game-screen:not(.hidden)) .header-room-badge {
     display: none !important;
@@ -6698,95 +6676,173 @@ body[data-theme="sensible"] .footer-credit-badge strong {
 /* =========================================================
    PERSONALIZACIÓN DE EQUIPOS (VARIABLES DINÁMICAS CSS)
    ========================================================= */
-:root {
-  --team-primary: #0284c7;
-  --team-secondary: #ffffff;
-  --team-accent: #facc15;
-  --team-shorts: #1e3a8a;
-}
-
-body[data-kit] .app-header {
-  background: linear-gradient(90deg, var(--team-primary) 0%, var(--team-secondary) 160%);
-  border-bottom-color: var(--team-accent);
-}
-
-body[data-kit] .lobby-hero {
-  background: repeating-linear-gradient(
-    135deg,
-    var(--team-primary) 0px,
-    var(--team-primary) 36px,
-    var(--team-secondary) 36px,
-    var(--team-secondary) 72px
-  );
-}
-
-body[data-kit] .lobby-hero h1,
-body[data-kit] .lobby-hero .hero-subtitle {
-  background: rgba(15, 23, 42, 0.82);
-  padding: 0.15rem 0.7rem;
-  border-radius: 8px;
-  display: inline-block;
-}
-
-body[data-kit] .team-p1 .team-score {
-  background: var(--team-primary) !important;
-  color: var(--team-accent) !important;
-}
-
 .animated-keeper {
   --keeper-primary: #0284c7;
   --keeper-secondary: #ffffff;
+  --keeper-sleeves: #0284c7;
   --keeper-accent: #facc15;
   --keeper-shorts: #1e3a8a;
-  --keeper-num-color: #ffffff;
+  --keeper-sock-top: #facc15;
+  --keeper-sock-main: #0284c7;
+  --keeper-pattern: linear-gradient(135deg, #0284c7 0%, #003580 100%);
 }
 
 .animated-keeper .keeper-torso,
-body[data-theme] .animated-keeper .keeper-torso,
-body[data-kit] .animated-keeper .keeper-torso {
-  background: repeating-linear-gradient(
-    90deg,
-    var(--keeper-primary) 0px,
-    var(--keeper-primary) 9px,
-    var(--keeper-secondary) 9px,
-    var(--keeper-secondary) 18px
-  ) !important;
+body[data-theme] .animated-keeper .keeper-torso {
+  background: var(--keeper-pattern) !important;
 }
 
 .animated-keeper .keeper-arm,
-body[data-theme] .animated-keeper .keeper-arm,
-body[data-kit] .animated-keeper .keeper-arm {
-  background: var(--keeper-primary) !important;
+body[data-theme] .animated-keeper .keeper-arm {
+  background: var(--keeper-sleeves, var(--keeper-primary)) !important;
 }
 
 .animated-keeper .keeper-jersey-collar,
-body[data-theme] .animated-keeper .keeper-jersey-collar,
-body[data-kit] .animated-keeper .keeper-jersey-collar {
+body[data-theme] .animated-keeper .keeper-jersey-collar {
   background: var(--keeper-accent) !important;
 }
 
 .animated-keeper .keeper-shorts,
-body[data-theme] .animated-keeper .keeper-shorts,
-body[data-kit] .animated-keeper .keeper-shorts {
+body[data-theme] .animated-keeper .keeper-shorts {
   background: var(--keeper-shorts) !important;
 }
 
 .animated-keeper .keeper-sock,
-body[data-theme] .animated-keeper .keeper-sock,
-body[data-kit] .animated-keeper .keeper-sock {
-  background: linear-gradient(180deg, var(--keeper-secondary) 0%, var(--keeper-secondary) 40%, var(--keeper-primary) 40%, var(--keeper-primary) 100%) !important;
+body[data-theme] .animated-keeper .keeper-sock {
+  background: linear-gradient(180deg, var(--keeper-sock-top) 0%, var(--keeper-sock-top) 35%, var(--keeper-sock-main) 35%, var(--keeper-sock-main) 100%) !important;
 }
 
-.animated-keeper .keeper-jersey-number {
-  color: var(--keeper-num-color, #ffffff) !important;
-  background: rgba(15, 23, 42, 0.72);
-  padding: 0 4px;
-  border-radius: 4px;
-  font-size: 1.25rem;
-  min-width: 18px;
-  text-align: center;
-  line-height: 1.05;
-  border: 1px solid rgba(255, 255, 255, 0.35);
+.animated-shooter {
+  --shooter-primary: #dc2626;
+  --shooter-secondary: #991b1b;
+  --shooter-sleeves: #dc2626;
+  --shooter-accent: #facc15;
+  --shooter-shorts: #1e3a8a;
+  --shooter-sock-top: #facc15;
+  --shooter-sock-main: #991b1b;
+  --shooter-pattern: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
+}
+
+.animated-shooter .shooter-torso,
+body[data-theme] .animated-shooter .shooter-torso {
+  background: var(--shooter-pattern) !important;
+}
+
+.animated-shooter .shooter-arm,
+body[data-theme] .animated-shooter .shooter-arm {
+  background: var(--shooter-sleeves, var(--shooter-primary)) !important;
+}
+
+.animated-shooter .shooter-jersey-collar,
+body[data-theme] .animated-shooter .shooter-jersey-collar {
+  background: var(--shooter-accent) !important;
+}
+
+.animated-shooter .shooter-shorts,
+body[data-theme] .animated-shooter .shooter-shorts {
+  background: var(--shooter-shorts) !important;
+}
+
+.animated-shooter .shooter-sock,
+body[data-theme] .animated-shooter .shooter-sock {
+  background: linear-gradient(180deg, var(--shooter-sock-top) 0%, var(--shooter-sock-top) 35%, var(--shooter-sock-main) 35%, var(--shooter-sock-main) 100%) !important;
+}
+
+/* Mini camiseta de equipo para marcador, sala de espera y cuadro de torneo */
+.kit-mini-jersey {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  background: var(--mini-pattern, linear-gradient(135deg, #0052cc 0%, #003580 100%));
+  border: 1.5px solid #0f172a;
+  border-radius: 3px 3px 2px 2px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  vertical-align: middle;
+  margin: 0 4px;
+}
+
+.kit-mini-jersey::before,
+.kit-mini-jersey::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 5px;
+  height: 7px;
+  background: var(--mini-sleeves, #0052cc);
+  border: 1.5px solid #0f172a;
+  box-sizing: border-box;
+}
+
+.kit-mini-jersey::before {
+  left: -5px;
+  border-right: none;
+  border-radius: 2px 0 0 2px;
+  transform: rotate(16deg);
+  transform-origin: top right;
+}
+
+.kit-mini-jersey::after {
+  right: -5px;
+  border-left: none;
+  border-radius: 0 2px 2px 0;
+  transform: rotate(-16deg);
+  transform-origin: top left;
+}
+
+.kit-mini-jersey .kit-mini-collar,
+.kit-mini-jersey-collar {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 7px;
+  height: 3px;
+  background: var(--mini-accent, #facc15);
+  border-radius: 0 0 3px 3px;
+}
+
+.kit-mini-jersey.mini-sm {
+  width: 14px;
+  height: 14px;
+  border-width: 1px;
+  margin: 0 5px 0 3px;
+}
+
+.kit-mini-jersey.mini-sm::before,
+.kit-mini-jersey.mini-sm::after {
+  width: 4px;
+  height: 5px;
+  border-width: 1px;
+}
+
+.kit-mini-jersey.mini-sm::before {
+  left: -4px;
+}
+
+.kit-mini-jersey.mini-sm::after {
+  right: -4px;
+}
+
+body[data-theme="pcfutbol"] .kit-mini-jersey,
+body[data-theme="sensible"] .kit-mini-jersey,
+body[data-theme="pcfutbol"] .kit-mini-jersey::before,
+body[data-theme="pcfutbol"] .kit-mini-jersey::after,
+body[data-theme="sensible"] .kit-mini-jersey::before,
+body[data-theme="sensible"] .kit-mini-jersey::after {
+  border-radius: 0;
+}
+
+body[data-theme="pcfutbol"] .animated-shooter .shooter-torso,
+body[data-theme="pcfutbol"] .animated-shooter .shooter-arm,
+body[data-theme="pcfutbol"] .animated-shooter .shooter-shorts,
+body[data-theme="pcfutbol"] .animated-shooter .shooter-sock,
+body[data-theme="sensible"] .animated-shooter .shooter-torso,
+body[data-theme="sensible"] .animated-shooter .shooter-arm,
+body[data-theme="sensible"] .animated-shooter .shooter-shorts,
+body[data-theme="sensible"] .animated-shooter .shooter-sock {
+  border-radius: 0 !important;
 }
 
 /* =========================================================

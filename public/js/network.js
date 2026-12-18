@@ -310,6 +310,13 @@ class NetworkManager {
     }
   }
 
+  _pickLocalKitPair() {
+    if (typeof window !== 'undefined' && window.PENALTAZO_KITS) {
+      return window.PENALTAZO_KITS.pickRandomKitPair();
+    }
+    return ['carbayon', 'naranja'];
+  }
+
   // --- MODO OFFLINE / CONTRA LA IA ---
   initAIMode(roomId = 'SOLO-AI', playerName = 'Tirador', penaltiesPerPlayer = 5) {
     this.mode = 'ai';
@@ -324,6 +331,8 @@ class NetworkManager {
     this.localSeriesWins = { P1: 0, P2: 0 };
     this.localKingRole = null;
     this.localKingStreak = 0;
+    const [p1Kit, p2Kit] = this._pickLocalKitPair();
+    this.localKits = { P1: p1Kit, P2: p2Kit };
 
     setTimeout(() => {
       this.trigger('joined_room', {
@@ -336,22 +345,26 @@ class NetworkManager {
           kingStreak: this.localKingStreak,
           challengerQueue: [],
           players: [
-            { role: 'P1', name: this.playerName, connected: true },
-            { role: 'P2', name: this.aiName, connected: true }
+            { role: 'P1', name: this.playerName, connected: true, kitKey: this.localKits.P1 },
+            { role: 'P2', name: this.aiName, connected: true, kitKey: this.localKits.P2 }
           ],
           state: 'waiting'
         }
       });
-      this.startAIGame();
+      this.startAIGame({ reuseKits: true });
     }, 200);
   }
 
-  startAIGame() {
+  startAIGame({ reuseKits = false } = {}) {
     this.ai.reset();
     if (!this.aiName || !this.aiCharacter) {
       const parody = this.ai.pickRandomCharacter();
       this.aiName = parody.name;
       this.aiCharacter = parody;
+    }
+    if (!reuseKits || !this.localKits || !this.localKits.P1 || !this.localKits.P2) {
+      const [p1Kit, p2Kit] = this._pickLocalKitPair();
+      this.localKits = { P1: p1Kit, P2: p2Kit };
     }
     if (!this.localSeriesWins) this.localSeriesWins = { P1: 0, P2: 0 };
     const basePenalties = this.penaltiesPerPlayer !== undefined ? this.penaltiesPerPlayer : 5;
@@ -382,8 +395,8 @@ class NetworkManager {
         kingStreak: this.localKingStreak || 0,
         challengerQueue: [],
         players: [
-          { role: 'P1', name: this.playerName, connected: true },
-          { role: 'P2', name: this.aiName, connected: true }
+          { role: 'P1', name: this.playerName, connected: true, kitKey: this.localKits.P1 },
+          { role: 'P2', name: this.aiName, connected: true, kitKey: this.localKits.P2 }
         ],
         scores: { P1: 0, P2: 0 },
         history: { P1: [], P2: [] }
@@ -540,8 +553,8 @@ class NetworkManager {
           kingStreak: this.localKingStreak || 0,
           challengerQueue: [],
           players: [
-            { role: 'P1', name: this.playerName, connected: true },
-            { role: 'P2', name: this.aiName || 'Robot IA', connected: true }
+            { role: 'P1', name: this.playerName, connected: true, kitKey: (this.localKits && this.localKits.P1) || null },
+            { role: 'P2', name: this.aiName || 'Robot IA', connected: true, kitKey: (this.localKits && this.localKits.P2) || null }
           ],
           scores: { ...this.localState.scores },
           history: {
@@ -577,8 +590,8 @@ class NetworkManager {
               kingStreak: this.localKingStreak || 0,
               challengerQueue: [],
               players: [
-                { role: 'P1', name: this.playerName, connected: true },
-                { role: 'P2', name: this.aiName || 'Robot IA', connected: true }
+                { role: 'P1', name: this.playerName, connected: true, kitKey: (this.localKits && this.localKits.P1) || null },
+                { role: 'P2', name: this.aiName || 'Robot IA', connected: true, kitKey: (this.localKits && this.localKits.P2) || null }
               ],
               scores: { ...this.localState.scores },
               history: {
@@ -648,6 +661,18 @@ class NetworkManager {
     this.asyncChallenger = challengeData;
     this.penaltiesPerPlayer = 5;
 
+    if (typeof window !== 'undefined' && window.PENALTAZO_KITS) {
+      const kits = window.PENALTAZO_KITS;
+      const p1Kit = (challengeData && kits.isValidKitKey(challengeData.k))
+        ? challengeData.k
+        : kits.pickDistinctKit();
+      const p1Family = kits.TEAM_KITS[p1Kit] ? [kits.TEAM_KITS[p1Kit].colorFamily] : [];
+      const p2Kit = kits.pickDistinctKit([p1Kit], p1Family);
+      this.localKits = { P1: p1Kit, P2: p2Kit };
+    } else {
+      this.localKits = { P1: 'carbayon', P2: 'naranja' };
+    }
+
     this.localState = {
       penaltiesPerPlayer: 5,
       turnIndex: 0,
@@ -678,8 +703,8 @@ class NetworkManager {
         kingStreak: 0,
         challengerQueue: [],
         players: [
-          { role: 'P1', name: challengerName, connected: true },
-          { role: 'P2', name: this.playerName, connected: true }
+          { role: 'P1', name: challengerName, connected: true, kitKey: this.localKits.P1 },
+          { role: 'P2', name: this.playerName, connected: true, kitKey: this.localKits.P2 }
         ],
         scores: { P1: 0, P2: 0 },
         history: { P1: [], P2: [] }
@@ -812,8 +837,8 @@ class NetworkManager {
           kingStreak: 0,
           challengerQueue: [],
           players: [
-            { role: 'P1', name: challengerName, connected: true },
-            { role: 'P2', name: this.playerName, connected: true }
+            { role: 'P1', name: challengerName, connected: true, kitKey: (this.localKits && this.localKits.P1) || null },
+            { role: 'P2', name: this.playerName, connected: true, kitKey: (this.localKits && this.localKits.P2) || null }
           ],
           scores: { ...this.localState.scores },
           history: {
@@ -847,8 +872,8 @@ class NetworkManager {
               kingStreak: 0,
               challengerQueue: [],
               players: [
-                { role: 'P1', name: challengerName, connected: true },
-                { role: 'P2', name: this.playerName, connected: true }
+                { role: 'P1', name: challengerName, connected: true, kitKey: (this.localKits && this.localKits.P1) || null },
+                { role: 'P2', name: this.playerName, connected: true, kitKey: (this.localKits && this.localKits.P2) || null }
               ],
               scores: { ...this.localState.scores },
               history: {

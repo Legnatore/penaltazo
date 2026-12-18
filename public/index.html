@@ -84,8 +84,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Montserrat:ital,wght@0,500;0,700;0,800;0,900;1,800&family=Press+Start+2P&family=Teko:wght@600;700&family=VT323&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=5.6">
-  <link rel="stylesheet" href="css/animations.css?v=5.6">
+  <link rel="stylesheet" href="css/style.css?v=5.7">
+  <link rel="stylesheet" href="css/animations.css?v=5.7">
 </head>
 <body>
   <!-- Encabezado de la aplicación -->
@@ -96,19 +96,6 @@
     </div>
     <div class="header-actions">
       <div id="header-room-badge" class="header-room-badge hidden"></div>
-      <div class="theme-selector-wrapper">
-        <select id="team-kit-select" class="theme-select kit-select" title="Personalizar colores de tu equipación" aria-label="Personalizar colores de tu equipación">
-          <option value="default">👕 Equipación</option>
-          <option value="carbayon">🔵⚪ Azul Carbayón</option>
-          <option value="rojiblanco">🔴⚪ Rojiblanco</option>
-          <option value="blaugrana">🔵🔴 Blaugrana</option>
-          <option value="merengue">⚪👑 Blanco Real</option>
-          <option value="verdiblanco">🟢⚪ Verdiblanco</option>
-          <option value="aurinegro">🟡⚫ Aurinegro</option>
-          <option value="naranja">🟠⚫ Naranja Mecánica</option>
-          <option value="violeta">🟣⚪ Violeta Imperial</option>
-        </select>
-      </div>
       <div class="theme-selector-wrapper">
         <select id="theme-select" class="theme-select" title="Cambiar tema visual" aria-label="Cambiar tema visual">
           <option value="pcfutbol">💾 PC Penaltazo 4.0</option>
@@ -403,6 +390,7 @@
         <div class="team-panel team-p1">
           <div class="team-top-row">
             <div class="team-header">
+              <span id="p1-kit-badge" class="kit-mini-jersey" aria-hidden="true"><span class="kit-mini-collar"></span></span>
               <span id="p1-name" class="team-name">Jugador 1</span>
               <span id="p1-role-badge" class="role-badge role-shooter"><span class="role-icon">⚽</span><span class="role-text"> Tirador</span></span>
             </div>
@@ -429,6 +417,7 @@
         <div class="team-panel team-p2">
           <div class="team-top-row">
             <div class="team-header">
+              <span id="p2-kit-badge" class="kit-mini-jersey" aria-hidden="true"><span class="kit-mini-collar"></span></span>
               <span id="p2-name" class="team-name">Jugador 2</span>
               <span id="p2-role-badge" class="role-badge role-keeper"><span class="role-icon">🧤</span><span class="role-text"> Portero</span></span>
             </div>
@@ -559,7 +548,6 @@
               <div class="keeper-neck"></div>
               <div class="keeper-torso">
                 <div class="keeper-jersey-collar"></div>
-                <div id="keeper-jersey-number" class="keeper-jersey-number">1</div>
                 <div class="keeper-arm arm-left">
                   <div class="keeper-forearm"></div>
                   <div class="keeper-glove glove-left">
@@ -619,7 +607,6 @@
             <div class="shooter-neck"></div>
             <div class="shooter-torso">
               <div class="shooter-jersey-collar"></div>
-              <div id="shooter-jersey-number" class="shooter-jersey-number">9</div>
               <div class="shooter-arm arm-left">
                 <div class="shooter-forearm"></div>
               </div>
@@ -868,7 +855,7 @@
           </p>
           <h3>2. Almacenamiento Local y Cookies Técnicas</h3>
           <p>
-            Esta aplicación utiliza el almacenamiento local del navegador (<code>localStorage</code> y <code>sessionStorage</code>) exclusivamente para recordar tus preferencias técnicas de juego: el apodo elegido para las salas multijugador, el tema visual seleccionado, los colores de tu equipación y el identificador temporal de sesión para reconectarte a tu partida si cambias de aplicación en el móvil.
+            Esta aplicación utiliza el almacenamiento local del navegador (<code>localStorage</code> y <code>sessionStorage</code>) exclusivamente para recordar tus preferencias técnicas de juego: el apodo elegido para las salas multijugador, el tema visual seleccionado y el identificador temporal de sesión para reconectarte a tu partida si cambias de aplicación en el móvil.
           </p>
           <h3>3. Publicidad de Terceros y Google AdSense</h3>
           <p>
@@ -941,7 +928,7 @@
                 <summary>📊 Mapa de calor 3x2, temas retro y juego sin descargas (PWA)</summary>
                 <div class="seo-faq-body">
                   <p>
-                    Al finalizar cada encuentro, el motor estadístico de ¡PENALTAZO! genera un <strong>Mapa de Calor 3x2</strong> detallado con el porcentaje de eficacia de gol, el volumen de disparos ejecutados a cada rincón de la red y las estiradas realizadas por el portero. Puedes personalizar los colores de tu equipación y cambiar el aspecto del estadio entre cuatro estilos visuales: <em>PC Penaltazo 4.0</em>, <em>Sensible Penaltazo</em>, <em>Claro</em> y <em>Oscuro</em>.
+                    Al finalizar cada encuentro, el motor estadístico de ¡PENALTAZO! genera un <strong>Mapa de Calor 3x2</strong> detallado con el porcentaje de eficacia de gol, el volumen de disparos ejecutados a cada rincón de la red y las estiradas realizadas por el portero. En cada partido o torneo se asignan automáticamente camisetas aleatorias inspiradas en equipos reales y puedes cambiar el aspecto del estadio entre los estilos visuales disponibles: <em>PC Penaltazo 4.0</em>, <em>Sensible Penaltazo</em>, <em>Claro</em>, <em>Oscuro</em> y <em>Oficina</em>.
                   </p>
                 </div>
               </details>
@@ -1178,13 +1165,14 @@
 
   <!-- Scripts: Socket.io primero, luego módulos -->
   <script src="/socket.io/socket.io.js"></script>
-  <script src="js/audio.js?v=5.6"></script>
-  <script src="js/ai-opponent.js?v=5.6"></script>
-  <script src="js/goal-grid.js?v=5.6"></script>
-  <script src="js/animation.js?v=5.6"></script>
-  <script src="js/scoreboard.js?v=5.6"></script>
-  <script src="js/tournament.js?v=5.6"></script>
-  <script src="js/network.js?v=5.6"></script>
-  <script src="js/main.js?v=5.6"></script>
+  <script src="js/audio.js?v=5.7"></script>
+  <script src="js/ai-opponent.js?v=5.7"></script>
+  <script src="js/goal-grid.js?v=5.7"></script>
+  <script src="js/animation.js?v=5.7"></script>
+  <script src="js/scoreboard.js?v=5.7"></script>
+  <script src="js/kits.js?v=5.7"></script>
+  <script src="js/tournament.js?v=5.7"></script>
+  <script src="js/network.js?v=5.7"></script>
+  <script src="js/main.js?v=5.7"></script>
 </body>
 </html>

@@ -4,6 +4,8 @@
  * y gestiona el avance de rondas hasta coronar al campeón.
  */
 
+const { TEAM_KITS, pickDistinctKit, isValidKitKey } = require('./public/js/kits');
+
 const FUNNY_BOT_NAMES = [
   'Cristiano Rolando 🇵🇹',
   'Leo Missi 🇦🇷',
@@ -42,6 +44,20 @@ class TournamentManager {
     this.tournaments = new Map();
   }
 
+  assignUniqueTournamentKit(tournament) {
+    const usedKeys = [];
+    const usedFamilies = [];
+    if (tournament && Array.isArray(tournament.participants)) {
+      for (const p of tournament.participants) {
+        if (p && isValidKitKey(p.kitKey)) {
+          usedKeys.push(p.kitKey);
+          usedFamilies.push(TEAM_KITS[p.kitKey].colorFamily);
+        }
+      }
+    }
+    return pickDistinctKit(usedKeys, usedFamilies);
+  }
+
   generateTournamentId() {
     const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
     const numbers = '23456789';
@@ -74,7 +90,8 @@ class TournamentManager {
           name: (hostName && hostName.trim()) || 'Anfitrión',
           isBot: false,
           isHost: true,
-          connected: true
+          connected: true,
+          kitKey: pickDistinctKit()
         }
       ],
       bracket: [], // rondas con partidos
@@ -119,6 +136,9 @@ class TournamentManager {
       if (cleanName && (!existing.name || existing.name.startsWith('Jugador '))) {
         existing.name = cleanName;
       }
+      if (!isValidKitKey(existing.kitKey)) {
+        existing.kitKey = this.assignUniqueTournamentKit(tournament);
+      }
       existing.connected = true;
 
       // Si el anfitrión reconectó, actualizar hostSocketId para que pueda iniciar el torneo sin trabas
@@ -139,6 +159,7 @@ class TournamentManager {
                 match.p1.id = socketId;
                 match.p1.socketId = socketId;
                 if (effectiveClientId) match.p1.clientId = effectiveClientId;
+                match.p1.kitKey = existing.kitKey;
                 match.p1.connected = true;
               }
             }
@@ -150,6 +171,7 @@ class TournamentManager {
                 match.p2.id = socketId;
                 match.p2.socketId = socketId;
                 if (effectiveClientId) match.p2.clientId = effectiveClientId;
+                match.p2.kitKey = existing.kitKey;
                 match.p2.connected = true;
               }
             }
@@ -185,7 +207,8 @@ class TournamentManager {
       name: assignedName,
       isBot: false,
       isHost: false,
-      connected: true
+      connected: true,
+      kitKey: this.assignUniqueTournamentKit(tournament)
     });
 
     return { success: true, tournament };
@@ -242,6 +265,15 @@ class TournamentManager {
     const tournament = this.tournaments.get(tournamentId);
     if (!tournament || tournament.status !== 'lobby') return null;
 
+    // Asegurar que todos los participantes humanos tengan una camiseta válida y única
+    const seenKits = new Set();
+    for (const p of tournament.participants) {
+      if (!isValidKitKey(p.kitKey) || seenKits.has(p.kitKey)) {
+        p.kitKey = this.assignUniqueTournamentKit(tournament);
+      }
+      seenKits.add(p.kitKey);
+    }
+
     // 1. Rellenar huecos vacíos con bots de nombres cómicos
     const currentCount = tournament.participants.length;
     const neededBots = tournament.size - currentCount;
@@ -258,7 +290,8 @@ class TournamentManager {
           name: botName,
           isBot: true,
           isHost: false,
-          connected: true
+          connected: true,
+          kitKey: this.assignUniqueTournamentKit(tournament)
         });
       }
     }
@@ -443,7 +476,8 @@ class TournamentManager {
         name: p.name,
         isBot: p.isBot,
         isHost: p.isHost,
-        connected: p.connected
+        connected: p.connected,
+        kitKey: p.kitKey || null
       })),
       bracket: tournament.bracket,
       currentRoundIndex: tournament.currentRoundIndex,

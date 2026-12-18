@@ -11,7 +11,3 @@ node_modules/.cache/
 .cache/
 .DS_Store
 *.log
-Dockerfile
-.dockerignore
-DESPLIEGUE_AWS.md
-compartir-internet.bat

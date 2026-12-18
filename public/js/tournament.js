@@ -112,12 +112,27 @@ class TournamentView {
     }
   }
 
+  escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   showToast(msg) {
     const toast = document.getElementById('copy-toast');
     if (toast) {
       toast.textContent = msg;
       toast.classList.add('visible');
-      setTimeout(() => toast.classList.remove('visible'), 3000);
+      if (window._penaltazoToastTimer) {
+        clearTimeout(window._penaltazoToastTimer);
+      }
+      window._penaltazoToastTimer = setTimeout(() => {
+        toast.classList.remove('visible');
+        window._penaltazoToastTimer = null;
+      }, 3000);
     }
   }
 
@@ -141,7 +156,7 @@ class TournamentView {
     if (!kitKey || typeof window === 'undefined' || !window.PENALTAZO_KITS) return '';
     const kit = window.PENALTAZO_KITS.getKit(kitKey);
     const style = window.PENALTAZO_KITS.getMiniJerseyStyleString(kit.key);
-    const safeName = String(kit.name || '').replace(/"/g, '&quot;');
+    const safeName = this.escapeHtml(kit.name || '');
     return `<span class="kit-mini-jersey mini-sm" style="${style}" title="Camiseta: ${safeName}" aria-label="Camiseta: ${safeName}"><span class="kit-mini-collar"></span></span>`;
   }
 
@@ -230,7 +245,7 @@ class TournamentView {
           slotEl.innerHTML = `
             <div class="participant-avatar">${p.isHost ? '👑' : '⚽'}</div>
             <div class="participant-info">
-              <span class="participant-name">${this.renderKitMiniBadge(p.kitKey)}${p.name} ${isMe ? '(Tú)' : ''}</span>
+              <span class="participant-name">${this.renderKitMiniBadge(p.kitKey)}${this.escapeHtml(p.name)} ${isMe ? '(Tú)' : ''}</span>
               <span class="participant-tag">${p.isHost ? 'Organizador' : 'Jugador'}</span>
             </div>
             <div class="participant-status ${p.connected ? 'online' : 'offline'}"></div>
@@ -325,7 +340,7 @@ class TournamentView {
 
         const roundHeader = document.createElement('div');
         roundHeader.className = 'bracket-round-header';
-        roundHeader.innerHTML = `<span>${round.name}</span>`;
+        roundHeader.innerHTML = `<span>${this.escapeHtml(round.name)}</span>`;
         roundCol.appendChild(roundHeader);
 
         const matchesList = document.createElement('div');
@@ -396,7 +411,7 @@ class TournamentView {
           <div class="match-p-info">
             <span class="p-avatar">${p1 ? (p1.isBot ? '🤖' : '⚽') : '⚪'}</span>
             ${p1 ? this.renderKitMiniBadge(p1.kitKey) : ''}
-            <span class="p-name">${p1 ? p1.name : 'Por definir'}</span>
+            <span class="p-name">${p1 ? this.escapeHtml(p1.name) : 'Por definir'}</span>
           </div>
           <span class="match-p-score ${isPlaying ? 'live-score' : ''}" data-score-for="p1">${p1ScoreText}</span>
         </div>
@@ -405,7 +420,7 @@ class TournamentView {
           <div class="match-p-info">
             <span class="p-avatar">${p2 ? (p2.isBot ? '🤖' : '⚽') : '⚪'}</span>
             ${p2 ? this.renderKitMiniBadge(p2.kitKey) : ''}
-            <span class="p-name">${p2 ? p2.name : 'Por definir'}</span>
+            <span class="p-name">${p2 ? this.escapeHtml(p2.name) : 'Por definir'}</span>
           </div>
           <span class="match-p-score ${isPlaying ? 'live-score' : ''}" data-score-for="p2">${p2ScoreText}</span>
         </div>
@@ -564,6 +579,7 @@ class TournamentView {
     if (!this.myMatchAlertEl) return;
 
     if (tournament.status === 'completed') {
+      this._lastAlertedMatchId = null;
       this.myMatchAlertEl.classList.add('hidden');
       return;
     }
@@ -571,6 +587,8 @@ class TournamentView {
     // 1. Buscar si el usuario tiene un partido listo para jugar en cualquier ronda disponible
     let myReadyMatch = null;
     let matchRound = null;
+    let myReadyRoundIndex = -1;
+    let myReadyMatchIndex = -1;
 
     for (let r = 0; r < tournament.bracket.length; r++) {
       const round = tournament.bracket[r];
@@ -580,6 +598,8 @@ class TournamentView {
         if (isMe && (m.status === 'ready' || m.status === 'playing')) {
           myReadyMatch = m;
           matchRound = round;
+          myReadyRoundIndex = r;
+          myReadyMatchIndex = i;
           break;
         }
       }
@@ -591,18 +611,37 @@ class TournamentView {
       const opponent = isP1Me ? myReadyMatch.p2 : myReadyMatch.p1;
       const opponentName = opponent ? opponent.name : 'Rival';
 
+      if (myReadyMatch.id !== this._lastAlertedMatchId) {
+        this._lastAlertedMatchId = myReadyMatch.id;
+        const isBracketVisible = this.bracketScreen && !this.bracketScreen.classList.contains('hidden');
+        if (isBracketVisible && window.soundEngine && typeof window.soundEngine.playMatchReadyChime === 'function') {
+          window.soundEngine.playMatchReadyChime();
+        }
+      }
+
       this.myMatchAlertEl.classList.remove('hidden');
       this.myMatchAlertEl.innerHTML = `
         <div class="alert-content">
           <div class="alert-icon">⚡</div>
           <div class="alert-texts">
             <strong>¡ES TU TURNO DE SALIR AL CAMPO!</strong>
-            <span>Te enfrentas a <strong>${opponentName}</strong> en ${matchRound.name}. Pulsa en tu partido del cuadro para jugar.</span>
+            <span>Te enfrentas a <strong>${this.escapeHtml(opponentName)}</strong> en ${this.escapeHtml(matchRound.name)}.</span>
           </div>
         </div>
+        <button type="button" class="btn btn-confirm tourney-alert-play-btn">⚽ Jugar mi partido</button>
       `;
+      const alertPlayBtn = this.myMatchAlertEl.querySelector('.tourney-alert-play-btn');
+      if (alertPlayBtn) {
+        alertPlayBtn.addEventListener('click', () => {
+          if (typeof this.onEnterMatch === 'function') {
+            this.onEnterMatch(tournament.id, myReadyRoundIndex, myReadyMatchIndex);
+          }
+        });
+      }
       return;
     }
+
+    this._lastAlertedMatchId = null;
 
     // 2. Comprobar si el usuario ha sido eliminado
     let hasBeenEliminated = false;
@@ -640,7 +679,7 @@ class TournamentView {
         <div class="alert-icon">⏳</div>
         <div class="alert-texts">
           <strong>Esperando a tus rivales...</strong>
-          <span>Los demás partidos de ${roundName} se están disputando. En cuanto acaben, se generará tu siguiente cruce.</span>
+          <span>Los demás partidos de ${this.escapeHtml(roundName)} se están disputando. En cuanto acaben, se generará tu siguiente cruce.</span>
         </div>
       </div>
     `;
@@ -657,7 +696,7 @@ class TournamentView {
       this.championNameEl.innerHTML = `
         <div class="trophy-bounce">🏆</div>
         <div class="champ-title">¡¡CAMPEÓN DEL TORNEO!!</div>
-        <div class="champ-name">${champ.name} ${champ.isBot ? '(IA)' : ''}</div>
+        <div class="champ-name">${this.escapeHtml(champ.name)} ${champ.isBot ? '(IA)' : ''}</div>
       `;
     }
 
@@ -665,11 +704,11 @@ class TournamentView {
       this.championPodiumEl.innerHTML = `
         <div class="podium-card gold">
           <span class="medal">🥇 Campeón</span>
-          <strong>${champ.name}</strong>
+          <strong>${this.escapeHtml(champ.name)}</strong>
         </div>
         <div class="podium-card silver">
           <span class="medal">🥈 Subcampeón</span>
-          <strong>${runner.name}</strong>
+          <strong>${this.escapeHtml(runner.name)}</strong>
         </div>
       `;
     }

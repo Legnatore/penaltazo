@@ -1,0 +1,543 @@
+'use strict';
+
+// Acortar el periodo de gracia de desconexión en torneos antes de cargar el servidor
+process.env.TOURNAMENT_DISCONNECT_GRACE_MS = '150';
+
+const { test, describe, before, after, afterEach } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { io: Client } = require('socket.io-client');
+
+const {
+  server,
+  io,
+  rooms,
+  tournamentManager,
+  sanitizeDisplayName,
+  createNewGameRoom,
+  resolveTurn,
+  pruneInactiveRooms,
+  clearTurnTimer
+} = require('../server');
+
+let baseUrl = '';
+const openClients = new Set();
+
+function connectClient() {
+  const socket = Client(baseUrl, {
+    transports: ['websocket'],
+    reconnection: false,
+    forceNew: true
+  });
+  openClients.add(socket);
+  socket.once('disconnect', () => openClients.delete(socket));
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Tiempo agotado al conectar socket')), 3000);
+    socket.once('connect', () => {
+      clearTimeout(timer);
+      resolve(socket);
+    });
+    socket.once('connect_error', (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+  });
+}
+
+function waitForEvent(socket, eventName, timeoutMs = 4000, predicate = null) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      socket.off(eventName, handler);
+      reject(new Error(`Tiempo agotado esperando "${eventName}"`));
+    }, timeoutMs);
+    function handler(data) {
+      if (!predicate || predicate(data)) {
+        clearTimeout(timer);
+        socket.off(eventName, handler);
+        resolve(data);
+      }
+    }
+    socket.on(eventName, handler);
+  });
+}
+
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function cleanupState() {
+  for (const socket of Array.from(openClients)) {
+    try {
+      socket.disconnect();
+    } catch (_) {}
+    openClients.delete(socket);
+  }
+  for (const [, room] of rooms) {
+    clearTurnTimer(room);
+  }
+  rooms.clear();
+  tournamentManager.tournaments.clear();
+}
+
+before(async () => {
+  await new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const addr = server.address();
+  baseUrl = `http://127.0.0.1:${addr.port}`;
+});
+
+afterEach(() => {
+  cleanupState();
+});
+
+after(async () => {
+  cleanupState();
+  await new Promise((resolve) => io.close(resolve));
+  if (server.listening) {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+describe('Penaltazo - Pruebas automáticas', () => {
+  test('A3: sanitización de apodos y nombres de torneo y límite de longitud', () => {
+    assert.equal(
+      sanitizeDisplayName('<script>alert("x")</script>Leo', 'Jugador', 15),
+      'scriptalert(x)/'
+    );
+    assert.equal(
+      sanitizeDisplayName('  <b>Ana</b>   &  "1"  ', 'Jugador', 15),
+      'bAna/b 1'
+    );
+    assert.equal(sanitizeDisplayName('<>&"\'\x00', 'Fallback', 15), 'Fallback');
+    assert.equal(sanitizeDisplayName('A'.repeat(40), 'Fallback', 15).length, 15);
+
+    const t = tournamentManager.createTournament({
+      id: 'COPA-TST-111',
+      hostSocketId: 'sock_host',
+      hostName: '<img src=x onerror=alert(1)>Carlos',
+      clientId: 'cid_host',
+      size: 4,
+      name: '<script>Copa Muy Larga Eliminatoria</script>',
+      penaltiesPerPlayer: 0
+    });
+    assert.ok(!t.name.includes('<') && !t.name.includes('>') && t.name.length <= 22);
+    assert.ok(!t.participants[0].name.includes('<') && !t.participants[0].name.includes('>') && t.participants[0].name.length <= 15);
+  });
+
+  test('B1: endpoint /healthz responde 200 OK con status ok', async () => {
+    const res = await fetch(`${baseUrl}/healthz`);
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.status, 'ok');
+    assert.equal(typeof body.rooms, 'number');
+    assert.equal(typeof body.tournaments, 'number');
+  });
+
+  test('A4: submit_choice rechaza coordenadas inválidas e impide sobrescribir elección', async () => {
+    const c1 = await connectClient();
+    const c2 = await connectClient();
+    const roomId = 'VAL-123';
+
+    const g1 = waitForEvent(c1, 'game_started');
+    const g2 = waitForEvent(c2, 'game_started');
+    c1.emit('join_room', { roomId, playerName: 'Uno', penaltiesPerPlayer: 3, clientId: 'cid_1' });
+    await waitForEvent(c1, 'joined_room');
+    c2.emit('join_room', { roomId, playerName: 'Dos', penaltiesPerPlayer: 3, clientId: 'cid_2' });
+    await Promise.all([g1, g2]);
+
+    const room = rooms.get(roomId);
+    assert.ok(room);
+
+    // Inválidas
+    c1.emit('submit_choice', { row: NaN, col: 1 });
+    c1.emit('submit_choice', { row: 0.5, col: 1 });
+    c1.emit('submit_choice', { row: -1, col: 0 });
+    c1.emit('submit_choice', { row: 2, col: 0 });
+    c1.emit('submit_choice', { row: 0, col: 3 });
+    c1.emit('submit_choice', { row: '0', col: 1 });
+    await delay(80);
+    assert.equal(room.choices.P1, null);
+
+    // Primera elección válida
+    const confirmedFirst = waitForEvent(c1, 'choice_confirmed', 2000, (d) => d.role === 'P1');
+    c1.emit('submit_choice', { row: 0, col: 2 });
+    await confirmedFirst;
+    assert.deepEqual(room.choices.P1, { row: 0, col: 2 });
+
+    // Segundo intento de sobrescritura debe ignorarse
+    c1.emit('submit_choice', { row: 1, col: 1 });
+    await delay(80);
+    assert.deepEqual(room.choices.P1, { row: 0, col: 2 });
+  });
+
+  test('Reglas de tanda: victoria matemática (3 y 5 penaltis) y muerte súbita', () => {
+    const origRandom = Math.random;
+    Math.random = () => 0.99; // Sin palo/fuera
+    try {
+      // 3 penaltis: P1 mete 2 (centro raso = 1,1), P2 falla 2 -> tras turno 3 P1 gana 2-0 matemáticamente
+      const room3 = createNewGameRoom('MATH-3', 3);
+      room3.players = [
+        { id: 'a', clientId: 'a', role: 'P1', name: 'P1', connected: true, isBot: false },
+        { id: 'b', clientId: 'b', role: 'P2', name: 'P2', connected: true, isBot: false }
+      ];
+      room3.state = 'playing';
+
+      const play = (r, sChoice, kChoice) => {
+        const isP1Shooter = (r.turnIndex % 2 === 0);
+        r.choices.P1 = isP1Shooter ? sChoice : kChoice;
+        r.choices.P2 = isP1Shooter ? kChoice : sChoice;
+        r.state = 'playing';
+        resolveTurn(r);
+      };
+
+      // Turno 0: P1 gol (1-0)
+      play(room3, { row: 1, col: 1 }, { row: 0, col: 0 });
+      assert.equal(room3.state, 'resolving');
+      // Turno 1: P2 falla (1-0)
+      play(room3, { row: 1, col: 1 }, { row: 1, col: 1 });
+      // Turno 2: P1 gol (2-0)
+      play(room3, { row: 1, col: 1 }, { row: 0, col: 0 });
+      assert.equal(room3.state, 'resolving');
+      // Turno 3: P2 falla (2-0, solo queda 1 tiro a P2 -> máx 1 < 2 -> victoria matemática de P1)
+      play(room3, { row: 1, col: 1 }, { row: 1, col: 1 });
+      assert.equal(room3.state, 'game_over');
+      assert.equal(room3.lastWinnerRole, 'P1');
+      clearTurnTimer(room3);
+
+      // 5 penaltis: P1 mete 3, P2 falla 3 -> tras turno 5 (rem1=2, rem2=2), 3 > 0 + 2 -> victoria matemática
+      const room5 = createNewGameRoom('MATH-5', 5);
+      room5.players = [...room3.players];
+      room5.state = 'playing';
+      for (let i = 0; i < 3; i++) {
+        play(room5, { row: 1, col: 1 }, { row: 0, col: 0 }); // P1 gol
+        play(room5, { row: 1, col: 1 }, { row: 1, col: 1 }); // P2 parado
+      }
+      assert.equal(room5.state, 'game_over');
+      assert.equal(room5.lastWinnerRole, 'P1');
+      clearTurnTimer(room5);
+
+      // Muerte súbita directa (penaltiesPerPlayer = 0): empate en ronda 1 -> ronda 2 -> P1 gana
+      const roomSD = createNewGameRoom('MATH-SD', 0);
+      roomSD.players = [...room3.players];
+      roomSD.state = 'playing';
+      play(roomSD, { row: 1, col: 1 }, { row: 0, col: 0 }); // P1 gol (1-0)
+      assert.equal(roomSD.state, 'resolving'); // no termina hasta pareja completa
+      play(roomSD, { row: 1, col: 1 }, { row: 0, col: 0 }); // P2 gol (1-1)
+      assert.equal(roomSD.suddenDeathRound, 2);
+      play(roomSD, { row: 1, col: 1 }, { row: 0, col: 0 }); // P1 gol (2-1)
+      play(roomSD, { row: 1, col: 1 }, { row: 1, col: 1 }); // P2 parado (2-1)
+      assert.equal(roomSD.state, 'game_over');
+      assert.equal(roomSD.lastWinnerRole, 'P1');
+      clearTurnTimer(roomSD);
+
+      // Empate tras 3 penaltis -> entra en muerte súbita
+      const roomTie = createNewGameRoom('TIE-3', 3);
+      roomTie.players = [...room3.players];
+      roomTie.state = 'playing';
+      for (let i = 0; i < 6; i++) {
+        play(roomTie, { row: 1, col: 1 }, { row: 0, col: 0 });
+      }
+      assert.equal(roomTie.isSuddenDeath, true);
+      assert.equal(roomTie.suddenDeathRound, 1);
+      assert.equal(roomTie.state, 'resolving');
+      clearTurnTimer(roomTie);
+    } finally {
+      Math.random = origRandom;
+    }
+  });
+
+  test('A5: Rey de la Pista solo permite relevo al ganador mientras siga conectado', async () => {
+    const origRandom = Math.random;
+    Math.random = () => 0.99;
+    try {
+      const c1 = await connectClient();
+      const c2 = await connectClient();
+      const c3 = await connectClient();
+      const roomId = 'KOTH-99';
+
+      const g1 = waitForEvent(c1, 'game_started');
+      const g2 = waitForEvent(c2, 'game_started');
+      c1.emit('join_room', { roomId, playerName: 'Rey', penaltiesPerPlayer: 0, clientId: 'cid_k1' });
+      await waitForEvent(c1, 'joined_room');
+      c2.emit('join_room', { roomId, playerName: 'Perdedor', penaltiesPerPlayer: 0, clientId: 'cid_k2' });
+      await Promise.all([g1, g2]);
+
+      // C3 entra en cola como espectador/retador
+      const j3 = waitForEvent(c3, 'joined_room');
+      c3.emit('join_room', { roomId, playerName: 'Retador', penaltiesPerPlayer: 0, clientId: 'cid_k3' });
+      const joined3 = await j3;
+      assert.equal(joined3.role, 'spectator');
+
+      // Ronda 1 muerte súbita: P1 (Rey) marca, P2 (Perdedor) falla -> gana P1
+      const room = rooms.get(roomId);
+      const t1 = waitForEvent(c1, 'turn_resolved');
+      c1.emit('submit_choice', { row: 1, col: 1 });
+      c2.emit('submit_choice', { row: 0, col: 0 });
+      await t1;
+      // Avanzar turno manualmente sin esperar 2.2s
+      clearTurnTimer(room);
+      room.state = 'playing';
+
+      const t2 = waitForEvent(c1, 'turn_resolved');
+      c2.emit('submit_choice', { row: 1, col: 1 });
+      c1.emit('submit_choice', { row: 1, col: 1 });
+      const res2 = await t2;
+      assert.equal(res2.gameOver, true);
+      assert.equal(res2.winner, 'P1');
+
+      // Perdedor (P2) intenta forzar relevo -> NO debe ocurrir role_swapped
+      let swappedByLoser = false;
+      const onSwapLoser = () => { swappedByLoser = true; };
+      c1.on('role_swapped', onSwapLoser);
+      c2.emit('request_rematch');
+      await delay(150);
+      assert.equal(swappedByLoser, false);
+      c1.off('role_swapped', onSwapLoser);
+
+      // Ganador (P1) sí acepta defender trono -> debe ocurrir role_swapped con Retador
+      const swapPromise = waitForEvent(c1, 'role_swapped');
+      c1.emit('request_rematch');
+      const swapData = await swapPromise;
+      assert.equal(swapData.kingRole, 'P1');
+      assert.equal(swapData.newChallengerName, 'Retador');
+      assert.equal(swapData.p2ClientId, 'cid_k3');
+    } finally {
+      Math.random = origRandom;
+    }
+  });
+
+  test('A4 & C3: torneo con camisetas únicas, protección contra suplantación y relevo IA tras desconexión', async () => {
+    const host = await connectClient();
+    const guest = await connectClient();
+    const intruder = await connectClient();
+
+    // Crear torneo de 4 jugadores (Muerte Súbita)
+    const createdP = waitForEvent(host, 'tournament_joined');
+    host.emit('create_tournament', {
+      size: 4,
+      name: 'Copa QA',
+      playerName: 'Anfitrion',
+      penaltiesPerPlayer: 0,
+      clientId: 'cid_thost'
+    });
+    const created = await createdP;
+    const tId = created.tournament.id;
+
+    // Entra segundo humano
+    const joinedGuestP = waitForEvent(guest, 'tournament_joined');
+    guest.emit('join_tournament', {
+      tournamentId: tId,
+      playerName: 'Invitado',
+      clientId: 'cid_tguest'
+    });
+    await joinedGuestP;
+
+    // Iniciar torneo -> 2 bots rellenan las plazas
+    const startedP = waitForEvent(host, 'tournament_started');
+    host.emit('start_tournament', { tournamentId: tId, clientId: 'cid_thost' });
+    const started = await startedP;
+
+    const kitKeys = started.participants.map((p) => p.kitKey);
+    assert.equal(kitKeys.length, 4);
+    assert.equal(new Set(kitKeys).size, 4, 'Los 4 participantes deben tener camisetas distintas');
+
+    // Buscar un cruce Humano vs Bot si existe o preparar uno determinista
+    const tourneyObj = tournamentManager.getTournament(tId);
+    const botParticipant = tourneyObj.participants.find((p) => p.isBot);
+    const hostParticipant = tourneyObj.participants.find((p) => p.clientId === 'cid_thost');
+    const guestParticipant = tourneyObj.participants.find((p) => p.clientId === 'cid_tguest');
+
+    // Forzar ronda 0 match 0 = Anfitrion vs Bot para verificar suplantación
+    const r0m0 = tourneyObj.bracket[0].matches[0];
+    const r0m1 = tourneyObj.bracket[0].matches[1];
+    const otherBot = tourneyObj.participants.find((p) => p.isBot && p.id !== botParticipant.id);
+    r0m0.p1 = hostParticipant;
+    r0m0.p2 = botParticipant;
+    r0m0.status = 'ready';
+    r0m1.p1 = guestParticipant;
+    r0m1.p2 = otherBot;
+    r0m1.status = 'ready';
+
+    // Un tercero no autorizado intenta entrar al partido Humano vs Bot -> debe recibir 'spectator'
+    const intruderJoinedP = waitForEvent(intruder, 'joined_room');
+    intruder.emit('enter_tournament_match', {
+      tournamentId: tId,
+      roundIndex: 0,
+      matchIndex: 0,
+      clientId: 'cid_intruder',
+      playerName: 'Intruso'
+    });
+    const intruderJoined = await intruderJoinedP;
+    assert.equal(intruderJoined.role, 'spectator');
+
+    // El anfitrión entra correctamente a su partido y verifica su camiseta persistente
+    const hostJoinedP = waitForEvent(host, 'joined_room');
+    const hostStartP = waitForEvent(host, 'game_started');
+    host.emit('enter_tournament_match', {
+      tournamentId: tId,
+      roundIndex: 0,
+      matchIndex: 0,
+      clientId: 'cid_thost',
+      playerName: 'Anfitrion'
+    });
+    const hostJoined = await hostJoinedP;
+    assert.equal(hostJoined.role, 'P1');
+    const hostGame = await hostStartP;
+    assert.equal(
+      hostGame.roomState.players.find((p) => p.role === 'P1').kitKey,
+      hostParticipant.kitKey
+    );
+
+    // Invitado se desconecta -> tras 150ms de gracia, la IA toma su relevo
+    const noticeP = waitForEvent(host, 'tournament_notice', 2000);
+    guest.disconnect();
+    const notice = await noticeP;
+    assert.ok(notice.message.includes('Invitado') && notice.message.includes('IA'));
+    assert.equal(guestParticipant.isBot, true);
+    assert.ok(guestParticipant.name.endsWith('(IA)'));
+
+    // Limpieza rápida: evitar que el bot simule después del test
+    tourneyObj.status = 'completed';
+  });
+
+  test('B1: pruneInactiveRooms y pruneInactiveTournaments eliminan caducados y conservan activos', () => {
+    const now = Date.now();
+    const oldRoom = createNewGameRoom('OLD-111', 5);
+    oldRoom.state = 'game_over';
+    oldRoom.lastActivityAt = now - 25 * 60 * 1000;
+    oldRoom.players = [{ id: 'a', role: 'P1', connected: true, isBot: false }];
+    rooms.set('OLD-111', oldRoom);
+
+    const activeRoom = createNewGameRoom('ACT-222', 5);
+    activeRoom.state = 'playing';
+    activeRoom.lastActivityAt = now - 1000;
+    activeRoom.players = [{ id: 'b', role: 'P1', connected: true, isBot: false }];
+    rooms.set('ACT-222', activeRoom);
+
+    const prunedRooms = pruneInactiveRooms(now);
+    assert.equal(prunedRooms, 1);
+    assert.equal(rooms.has('OLD-111'), false);
+    assert.equal(rooms.has('ACT-222'), true);
+
+    const oldT = tournamentManager.createTournament({
+      id: 'COPA-OLD-111',
+      hostSocketId: 's1',
+      hostName: 'Old',
+      clientId: 'c1',
+      size: 4,
+      name: 'Vieja'
+    });
+    oldT.status = 'completed';
+    oldT.lastActivityAt = now - 40 * 60 * 1000;
+
+    const activeT = tournamentManager.createTournament({
+      id: 'COPA-ACT-222',
+      hostSocketId: 's2',
+      hostName: 'Act',
+      clientId: 'c2',
+      size: 4,
+      name: 'Activa'
+    });
+    activeT.lastActivityAt = now - 1000;
+
+    const prunedT = tournamentManager.pruneInactiveTournaments(now);
+    assert.equal(prunedT, 1);
+    assert.equal(tournamentManager.getTournament('COPA-OLD-111'), undefined);
+    assert.ok(tournamentManager.getTournament('COPA-ACT-222'));
+  });
+
+  test('A1 & C6: desafío asíncrono codifica xs/xd, admite enlaces antiguos y entra en muerte súbita', async () => {
+    // Extraer helpers de encode/decode de main.js para probarlos directamente
+    const mainSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'main.js'), 'utf8');
+    const helperMatch = mainSrc.match(/function sanitizePlayerNickname[\s\S]*?function decodeAndSanitizeAsyncChallenge[\s\S]*?\n  \}/);
+    assert.ok(helperMatch, 'Deben existir las funciones de codificación/decodificación asíncrona en main.js');
+    const codecCtx = vm.createContext({ TextEncoder, TextDecoder, btoa, atob, console });
+    vm.runInContext(helperMatch[0], codecCtx);
+
+    const encoded = codecCtx.encodeAsyncChallengePayload({
+      p: '<b>Mario</b>',
+      s: [0, 1, 2, 3, 4],
+      d: [5, 4, 3, 2, 1],
+      xs: [2, 0, 5],
+      xd: [1, 3, 4],
+      k: 'carbayon'
+    });
+    const decoded = codecCtx.decodeAndSanitizeAsyncChallenge(encoded);
+    assert.equal(decoded.p, 'bMario/b');
+    assert.deepEqual(Array.from(decoded.s), [0, 1, 2, 3, 4]);
+    assert.deepEqual(Array.from(decoded.d), [5, 4, 3, 2, 1]);
+    assert.deepEqual(Array.from(decoded.xs), [2, 0, 5]);
+    assert.deepEqual(Array.from(decoded.xd), [1, 3, 4]);
+    assert.equal(decoded.k, 'carbayon');
+
+    // Enlace antiguo sin xs/xd -> deriva reservas deterministas
+    const legacyB64 = Buffer.from(JSON.stringify({ p: 'Ana', s: [1, 1, 1, 1, 1], d: [2, 2, 2, 2, 2] })).toString('base64');
+    const legacyDecoded = codecCtx.decodeAndSanitizeAsyncChallenge(legacyB64);
+    assert.equal(legacyDecoded.xs.length, 3);
+    assert.equal(legacyDecoded.xd.length, 3);
+
+    // NetworkManager entra en muerte súbita al empatar tras los 10 turnos regulares
+    let nextTimerId = 1;
+    const queuedTimers = [];
+    const flushTimers = () => {
+      while (queuedTimers.length > 0) {
+        const fn = queuedTimers.shift();
+        fn();
+      }
+    };
+    const netCtx = vm.createContext({
+      window: {},
+      sessionStorage: { getItem: () => 'cid_test', setItem: () => {} },
+      AIOpponent: class { reset() {} },
+      setTimeout: (fn) => {
+        const id = nextTimerId++;
+        queuedTimers.push(fn);
+        return id;
+      },
+      clearTimeout: () => {},
+      Math: Object.assign(Object.create(Math), { random: () => 0.99 }),
+      console
+    });
+    const netSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'network.js'), 'utf8');
+    vm.runInContext(netSrc, netCtx);
+
+    const net = new netCtx.window.NetworkManager();
+    const resolvedEvents = [];
+    net.on('turn_resolved', (d) => resolvedEvents.push(d));
+    net.initAsyncChallengePlay({
+      p: 'Rival',
+      s: [1, 1, 1, 1, 1],
+      d: [0, 0, 0, 0, 0],
+      xs: [1, 1, 1],
+      xd: [0, 0, 0]
+    }, 'Tu');
+
+    // Jugar los 10 turnos empatando 5-5 (P1 siempre tira a (1,1), P2 para en (0,0); P2 siempre tira a (1,1), P1 para en (0,0))
+    for (let i = 0; i < 10; i++) {
+      const isP1Shooter = (i % 2 === 0);
+      if (isP1Shooter) {
+        net.handleAsyncPlayChoice(0, 0);
+      } else {
+        net.handleAsyncPlayChoice(1, 1);
+      }
+      flushTimers();
+    }
+    const turn10 = resolvedEvents[9];
+    assert.equal(turn10.gameOver, false, 'Un empate 5-5 debe abrir muerte súbita en vez de terminar en tie');
+    assert.equal(turn10.nextIsSuddenDeath, true);
+    assert.equal(turn10.nextSuddenDeathRound, 1);
+    assert.equal(turn10.winner, null);
+
+    // Ronda 1 muerte súbita: P1 mete, P2 falla -> gana P1
+    net.handleAsyncPlayChoice(0, 0); // P1 mete (6-5)
+    flushTimers();
+    net.handleAsyncPlayChoice(0, 0); // P2 tira a (0,0) donde P1 para (6-5)
+    flushTimers();
+    const turn12 = resolvedEvents[11];
+    assert.equal(turn12.gameOver, true);
+    assert.equal(turn12.winner, 'P1');
+  });
+});

@@ -39,9 +39,23 @@ const FUNNY_BOT_NAMES = [
   'Drogba-uette 🇨🇮'
 ];
 
+function sanitizeText(raw, fallback = '', maxLen = 15) {
+  if (typeof raw !== 'string') return fallback;
+  const cleaned = raw
+    .replace(/[<>"'&\x00-\x1F\x7F]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+  return cleaned || fallback;
+}
+
 class TournamentManager {
   constructor() {
     this.tournaments = new Map();
+  }
+
+  sanitizeText(raw, fallback = '', maxLen = 15) {
+    return sanitizeText(raw, fallback, maxLen);
   }
 
   assignUniqueTournamentKit(tournament) {
@@ -61,10 +75,13 @@ class TournamentManager {
   generateTournamentId() {
     const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
     const numbers = '23456789';
-    let code = 'COPA-';
-    for (let i = 0; i < 3; i++) code += letters.charAt(Math.floor(Math.random() * letters.length));
-    code += '-';
-    for (let i = 0; i < 3; i++) code += numbers.charAt(Math.floor(Math.random() * numbers.length));
+    let code = '';
+    do {
+      code = 'COPA-';
+      for (let i = 0; i < 3; i++) code += letters.charAt(Math.floor(Math.random() * letters.length));
+      code += '-';
+      for (let i = 0; i < 3; i++) code += numbers.charAt(Math.floor(Math.random() * numbers.length));
+    } while (this.tournaments.has(code));
     return code;
   }
 
@@ -73,21 +90,25 @@ class TournamentManager {
     const tournamentSize = [4, 8, 16].includes(Number(size)) ? Number(size) : 8;
     const basePenalties = [0, 3, 5].includes(Number(penaltiesPerPlayer)) ? Number(penaltiesPerPlayer) : 5;
     const hostEffectiveClientId = clientId || hostSocketId;
+    const safeTournamentName = sanitizeText(name, `Copa Penaltazo #${Math.floor(100 + Math.random() * 900)}`, 22);
+    const safeHostName = sanitizeText(hostName, 'Anfitrión', 15);
+    const now = Date.now();
 
     const tournament = {
       id: tournamentId,
-      name: name.trim() || `Copa Penaltazo #${Math.floor(100 + Math.random() * 900)}`,
+      name: safeTournamentName,
       size: tournamentSize,
       penaltiesPerPlayer: basePenalties,
       status: 'lobby', // 'lobby' | 'in_progress' | 'completed'
       hostSocketId,
       hostClientId: hostEffectiveClientId,
+      lastActivityAt: now,
       participants: [
         {
           id: hostSocketId,
           socketId: hostSocketId,
           clientId: hostEffectiveClientId,
-          name: (hostName && hostName.trim()) || 'Anfitrión',
+          name: safeHostName,
           isBot: false,
           isHost: true,
           connected: true,
@@ -112,8 +133,9 @@ class TournamentManager {
     const tournament = this.tournaments.get(tournamentId);
     if (!tournament) return { success: false, error: 'Torneo no encontrado' };
 
-    const cleanName = (playerName || '').trim();
+    const cleanName = sanitizeText(playerName, '', 15);
     const effectiveClientId = clientId || null;
+    tournament.lastActivityAt = Date.now();
 
     // 1. Comprobar si ya estaba dentro por clientId, por socketId o por nombre personalizado no genérico
     const isGenericName = !cleanName || /^jugador\s*\d*$/i.test(cleanName);
@@ -217,6 +239,7 @@ class TournamentManager {
   leaveTournament({ tournamentId, socketId, clientId }) {
     const tournament = this.tournaments.get(tournamentId);
     if (!tournament) return { success: false, error: 'Torneo no encontrado' };
+    tournament.lastActivityAt = Date.now();
 
     if (tournament.status === 'lobby') {
       const idx = tournament.participants.findIndex(p =>
@@ -255,6 +278,7 @@ class TournamentManager {
       const p = tournament.participants.find(part => part.socketId === socketId);
       if (p) {
         p.connected = false;
+        tournament.lastActivityAt = Date.now();
         return { tournamentId: id, participant: p };
       }
     }
@@ -264,6 +288,7 @@ class TournamentManager {
   startTournament(tournamentId) {
     const tournament = this.tournaments.get(tournamentId);
     if (!tournament || tournament.status !== 'lobby') return null;
+    tournament.lastActivityAt = Date.now();
 
     // Asegurar que todos los participantes humanos tengan una camiseta válida y única
     const seenKits = new Set();
@@ -369,8 +394,9 @@ class TournamentManager {
     if (!round) return null;
 
     const match = round.matches[matchIndex];
-    if (!match) return null;
+    if (!match || match.winner) return null;
 
+    tournament.lastActivityAt = Date.now();
     match.winner = winnerPlayer;
     match.score = score;
     match.status = 'finished';
@@ -457,6 +483,67 @@ class TournamentManager {
       winner,
       score: { p1: s1, p2: s2 }
     };
+  }
+
+  convertDisconnectedToBot(tournamentId, clientId) {
+    const tournament = this.tournaments.get(tournamentId);
+    if (!tournament || tournament.status !== 'in_progress') return null;
+
+    const p = tournament.participants.find(part =>
+      !part.isBot && !part.connected && (part.clientId === clientId || part.id === clientId)
+    );
+    if (!p) return null;
+
+    p.isBot = true;
+    p.connected = true;
+    p.socketId = null;
+    if (!/\(IA\)$/i.test(p.name)) {
+      p.name = `${p.name} (IA)`;
+    }
+
+    if (Array.isArray(tournament.bracket)) {
+      for (const round of tournament.bracket) {
+        if (!Array.isArray(round.matches)) continue;
+        for (const match of round.matches) {
+          if (match.status === 'finished') continue;
+          if (match.p1 && ((match.p1.clientId && match.p1.clientId === p.clientId) || match.p1.id === p.id)) {
+            match.p1.isBot = true;
+            match.p1.connected = true;
+            match.p1.socketId = null;
+            match.p1.name = p.name;
+          }
+          if (match.p2 && ((match.p2.clientId && match.p2.clientId === p.clientId) || match.p2.id === p.id)) {
+            match.p2.isBot = true;
+            match.p2.connected = true;
+            match.p2.socketId = null;
+            match.p2.name = p.name;
+          }
+        }
+      }
+    }
+
+    tournament.lastActivityAt = Date.now();
+    return { tournament, participant: p };
+  }
+
+  pruneInactiveTournaments(now = Date.now(), {
+    completedTtlMs = 30 * 60 * 1000,
+    abandonedTtlMs = 60 * 60 * 1000
+  } = {}) {
+    let pruned = 0;
+    for (const [id, tournament] of this.tournaments) {
+      const age = now - (tournament.lastActivityAt || 0);
+      const hasConnectedHuman = Array.isArray(tournament.participants) &&
+        tournament.participants.some(p => !p.isBot && p.connected);
+      const shouldPrune =
+        (tournament.status === 'completed' && age > completedTtlMs) ||
+        (!hasConnectedHuman && age > abandonedTtlMs);
+      if (shouldPrune) {
+        this.tournaments.delete(id);
+        pruned++;
+      }
+    }
+    return pruned;
   }
 
   sanitizeTournament(tournament) {

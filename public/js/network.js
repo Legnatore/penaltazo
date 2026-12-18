@@ -15,6 +15,7 @@ class NetworkManager {
     this.penaltiesPerPlayer = 5;
     this.ai = new AIOpponent();
     this.callbacks = {};
+    this._localTimers = new Set();
 
     // Identificador único de pestaña para reconexiones transparentes al volver de WhatsApp/Telegram
     let savedClientId = null;
@@ -59,6 +60,20 @@ class NetworkManager {
     }
   }
 
+  _scheduleLocalTimer(fn, delay) {
+    const id = setTimeout(() => {
+      this._localTimers.delete(id);
+      fn();
+    }, delay);
+    this._localTimers.add(id);
+    return id;
+  }
+
+  cancelPendingTimers() {
+    this._localTimers.forEach((id) => clearTimeout(id));
+    this._localTimers.clear();
+  }
+
   on(event, callback) {
     this.callbacks[event] = callback;
   }
@@ -70,6 +85,7 @@ class NetworkManager {
   }
 
   initMultiplayer(serverUrl = '') {
+    this.cancelPendingTimers();
     this.mode = 'multiplayer';
     if (this.socket) return; // Ya inicializado
 
@@ -185,6 +201,10 @@ class NetworkManager {
         this.trigger('tournament_match_finished', data);
       });
 
+      this.socket.on('tournament_notice', (data) => {
+        this.trigger('tournament_notice', data);
+      });
+
       this.socket.on('tournament_error', (data) => {
         this.trigger('tournament_error', data);
       });
@@ -197,6 +217,7 @@ class NetworkManager {
 
   // --- PARTIDAS 1v1 ---
   joinRoom(roomId, playerName, penaltiesPerPlayer = 5, isAutoReconnect = false) {
+    this.cancelPendingTimers();
     this.playerName = playerName || 'Jugador 1';
     this.penaltiesPerPlayer = penaltiesPerPlayer;
     this.activeTournamentId = null;
@@ -248,7 +269,7 @@ class NetworkManager {
       });
       // La IA responde con un emote de su personalidad
       if (Math.random() < 0.78) {
-        setTimeout(() => {
+        this._scheduleLocalTimer(() => {
           const aiEmote = this.ai.getRandomEmote();
           this.trigger('emote_received', {
             role: 'P2',
@@ -311,6 +332,7 @@ class NetworkManager {
   }
 
   leaveTournamentMatch() {
+    this.cancelPendingTimers();
     if (this.socket && this.activeTournamentMatch) {
       const { tournamentId, roundIndex, matchIndex } = this.activeTournamentMatch;
       this.socket.emit('leave_tournament_match', {
@@ -335,6 +357,7 @@ class NetworkManager {
 
   // --- MODO OFFLINE / CONTRA LA IA ---
   initAIMode(roomId = 'SOLO-AI', playerName = 'Tirador', penaltiesPerPlayer = 5) {
+    this.cancelPendingTimers();
     this.mode = 'ai';
     this.roomId = roomId;
     this.playerRole = 'P1';
@@ -350,7 +373,7 @@ class NetworkManager {
     const [p1Kit, p2Kit] = this._pickLocalKitPair();
     this.localKits = { P1: p1Kit, P2: p2Kit };
 
-    setTimeout(() => {
+    this._scheduleLocalTimer(() => {
       this.trigger('joined_room', {
         roomId: this.roomId,
         role: 'P1',
@@ -372,6 +395,7 @@ class NetworkManager {
   }
 
   startAIGame({ reuseKits = false } = {}) {
+    this.cancelPendingTimers();
     this.ai.reset();
     if (!this.aiName || !this.aiCharacter) {
       const parody = this.ai.pickRandomCharacter();
@@ -427,7 +451,7 @@ class NetworkManager {
 
     this.trigger('choice_confirmed', { role: 'P1' });
 
-    setTimeout(() => {
+    this._scheduleLocalTimer(() => {
       this.trigger('choice_confirmed', { role: 'P2' });
 
       const aiRoleType = isHumanShooter ? 'keeper' : 'shooter';
@@ -585,7 +609,7 @@ class NetworkManager {
       this.localState.suddenDeathRound = nextSuddenDeathRound;
 
       if (!gameOver) {
-        setTimeout(() => {
+        this._scheduleLocalTimer(() => {
           const nextRoles = {
             shooterRole: (this.localState.turnIndex % 2 === 0) ? 'P1' : 'P2',
             keeperRole: (this.localState.turnIndex % 2 === 0) ? 'P2' : 'P1'
@@ -623,6 +647,7 @@ class NetworkManager {
 
   // --- MODO ASÍNCRONO «DESAFÍO POR ENLACE» (?desafio=...) ---
   initAsyncRecordMode(playerName = 'Tirador') {
+    this.cancelPendingTimers();
     this.mode = 'async_record';
     this.roomId = 'RETO-ASYNC';
     this.playerRole = 'P1';
@@ -670,6 +695,7 @@ class NetworkManager {
   }
 
   initAsyncChallengePlay(challengeData, livePlayerName = 'Retador') {
+    this.cancelPendingTimers();
     this.mode = 'async_play';
     this.roomId = 'DESAFIO-URL';
     this.playerRole = 'P2'; // El contrincante en vivo es P2
@@ -728,9 +754,17 @@ class NetworkManager {
     });
   }
 
+  _getDeterministicAsyncFallbackCell(turnIdx, shots, dives, isShooter) {
+    let hash = (turnIdx + 1) * 31;
+    const src = isShooter ? shots : dives;
+    for (let i = 0; i < src.length; i++) {
+      hash = (hash * 17 + (Number(src[i]) || 0) + i * 7) % 997;
+    }
+    return Math.abs(hash) % 6;
+  }
+
   handleAsyncPlayChoice(liveRow, liveCol) {
     const turnIdx = this.localState.turnIndex;
-    const roundIdx = Math.floor(turnIdx / 2);
     const isP1Shooter = (turnIdx % 2 === 0);
 
     const shots = (this.asyncChallenger && Array.isArray(this.asyncChallenger.s))
@@ -739,6 +773,16 @@ class NetworkManager {
     const dives = (this.asyncChallenger && Array.isArray(this.asyncChallenger.d))
       ? this.asyncChallenger.d
       : [1, 1, 1, 1, 1];
+    const extraShots = (this.asyncChallenger && Array.isArray(this.asyncChallenger.xs))
+      ? this.asyncChallenger.xs
+      : [];
+    const extraDives = (this.asyncChallenger && Array.isArray(this.asyncChallenger.xd))
+      ? this.asyncChallenger.xd
+      : [];
+
+    const isSDTurn = Boolean(this.localState.isSuddenDeath || turnIdx >= 10);
+    const roundIdx = Math.floor(turnIdx / 2);
+    const sdRoundIdx = Math.floor((turnIdx - 10) / 2);
 
     let shooterRole = 'P1';
     let keeperRole = 'P2';
@@ -749,7 +793,14 @@ class NetworkManager {
       // P1 (Challenger pre-grabado) tira, P2 (Jugador en vivo) para de portero
       shooterRole = 'P1';
       keeperRole = 'P2';
-      const sCell = Number.isInteger(shots[roundIdx]) ? shots[roundIdx] : 1;
+      let sCell;
+      if (!isSDTurn) {
+        sCell = Number.isInteger(shots[roundIdx]) ? shots[roundIdx] : 1;
+      } else if (sdRoundIdx >= 0 && sdRoundIdx < extraShots.length && Number.isInteger(extraShots[sdRoundIdx])) {
+        sCell = extraShots[sdRoundIdx];
+      } else {
+        sCell = this._getDeterministicAsyncFallbackCell(turnIdx, shots, dives, true);
+      }
       shooterChoice = { row: Math.floor(sCell / 3), col: sCell % 3 };
       keeperChoice = { row: liveRow, col: liveCol };
     } else {
@@ -757,13 +808,20 @@ class NetworkManager {
       shooterRole = 'P2';
       keeperRole = 'P1';
       shooterChoice = { row: liveRow, col: liveCol };
-      const dCell = Number.isInteger(dives[roundIdx]) ? dives[roundIdx] : 1;
+      let dCell;
+      if (!isSDTurn) {
+        dCell = Number.isInteger(dives[roundIdx]) ? dives[roundIdx] : 1;
+      } else if (sdRoundIdx >= 0 && sdRoundIdx < extraDives.length && Number.isInteger(extraDives[sdRoundIdx])) {
+        dCell = extraDives[sdRoundIdx];
+      } else {
+        dCell = this._getDeterministicAsyncFallbackCell(turnIdx, shots, dives, false);
+      }
       keeperChoice = { row: Math.floor(dCell / 3), col: dCell % 3 };
     }
 
     this.trigger('choice_confirmed', { role: 'P2' });
 
-    setTimeout(() => {
+    this._scheduleLocalTimer(() => {
       this.trigger('choice_confirmed', { role: 'P1' });
 
       const sRow = Number(shooterChoice.row);
@@ -792,7 +850,7 @@ class NetworkManager {
         isPost,
         shooterChoice,
         keeperChoice,
-        isSuddenDeath: false
+        isSuddenDeath: Boolean(this.localState.isSuddenDeath)
       };
       this.localState.history[shooterRole].push(shotRecord);
 
@@ -800,23 +858,45 @@ class NetworkManager {
       let gameOver = false;
       let winner = null;
       let isMathematicalVictory = false;
+      let nextIsSuddenDeath = Boolean(this.localState.isSuddenDeath);
+      let nextSuddenDeathRound = this.localState.suddenDeathRound || 0;
 
-      const rem1 = Math.max(0, 5 - this.localState.history.P1.length);
-      const rem2 = Math.max(0, 5 - this.localState.history.P2.length);
+      if (!this.localState.isSuddenDeath) {
+        const rem1 = Math.max(0, 5 - this.localState.history.P1.length);
+        const rem2 = Math.max(0, 5 - this.localState.history.P2.length);
 
-      if (this.localState.scores.P1 > this.localState.scores.P2 + rem2) {
-        gameOver = true;
-        winner = 'P1';
-        isMathematicalVictory = (nextTurnIndex < 10);
-      } else if (this.localState.scores.P2 > this.localState.scores.P1 + rem1) {
-        gameOver = true;
-        winner = 'P2';
-        isMathematicalVictory = (nextTurnIndex < 10);
-      } else if (nextTurnIndex >= 10) {
-        gameOver = true;
-        if (this.localState.scores.P1 > this.localState.scores.P2) winner = 'P1';
-        else if (this.localState.scores.P2 > this.localState.scores.P1) winner = 'P2';
-        else winner = 'tie';
+        if (this.localState.scores.P1 > this.localState.scores.P2 + rem2) {
+          gameOver = true;
+          winner = 'P1';
+          isMathematicalVictory = (nextTurnIndex < 10);
+        } else if (this.localState.scores.P2 > this.localState.scores.P1 + rem1) {
+          gameOver = true;
+          winner = 'P2';
+          isMathematicalVictory = (nextTurnIndex < 10);
+        } else if (nextTurnIndex >= 10) {
+          if (this.localState.scores.P1 > this.localState.scores.P2) {
+            gameOver = true;
+            winner = 'P1';
+          } else if (this.localState.scores.P2 > this.localState.scores.P1) {
+            gameOver = true;
+            winner = 'P2';
+          } else {
+            nextIsSuddenDeath = true;
+            nextSuddenDeathRound = 1;
+          }
+        }
+      } else {
+        if (nextTurnIndex % 2 === 0) {
+          if (this.localState.scores.P1 > this.localState.scores.P2) {
+            gameOver = true;
+            winner = 'P1';
+          } else if (this.localState.scores.P2 > this.localState.scores.P1) {
+            gameOver = true;
+            winner = 'P2';
+          } else {
+            nextSuddenDeathRound += 1;
+          }
+        }
       }
 
       const challengerName = (this.asyncChallenger && this.asyncChallenger.p) ? this.asyncChallenger.p : 'Colega';
@@ -830,8 +910,8 @@ class NetworkManager {
         isGoal,
         isOut: isOut || isPost,
         isPost,
-        isSuddenDeath: false,
-        suddenDeathRound: 0,
+        isSuddenDeath: Boolean(this.localState.isSuddenDeath),
+        suddenDeathRound: this.localState.suddenDeathRound || 0,
         isAsyncChallenge: true,
         isMathematicalVictory,
         scores: { ...this.localState.scores },
@@ -841,8 +921,8 @@ class NetworkManager {
         },
         gameOver,
         winner,
-        nextIsSuddenDeath: false,
-        nextSuddenDeathRound: 0,
+        nextIsSuddenDeath,
+        nextSuddenDeathRound,
         nextTurnIndex,
         penaltiesPerPlayer: 5,
         roomState: {
@@ -865,9 +945,11 @@ class NetworkManager {
       });
 
       this.localState.turnIndex = nextTurnIndex;
+      this.localState.isSuddenDeath = nextIsSuddenDeath;
+      this.localState.suddenDeathRound = nextSuddenDeathRound;
 
       if (!gameOver) {
-        setTimeout(() => {
+        this._scheduleLocalTimer(() => {
           const nextShooterRole = (nextTurnIndex % 2 === 0) ? 'P1' : 'P2';
           const nextKeeperRole = (nextTurnIndex % 2 === 0) ? 'P2' : 'P1';
 
@@ -875,8 +957,8 @@ class NetworkManager {
             turnIndex: nextTurnIndex,
             shooterRole: nextShooterRole,
             keeperRole: nextKeeperRole,
-            isSuddenDeath: false,
-            suddenDeathRound: 0,
+            isSuddenDeath: nextIsSuddenDeath,
+            suddenDeathRound: nextSuddenDeathRound,
             penaltiesPerPlayer: 5,
             turnTimeLimit: 12,
             isAsyncChallenge: true,

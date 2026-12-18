@@ -42,20 +42,27 @@ document.addEventListener('DOMContentLoaded', () => {
   const shareTwitterBtn = document.getElementById('share-twitter-btn');
   const shareEmailBtn = document.getElementById('share-email-btn');
   const shareNativeBtn = document.getElementById('share-native-btn');
-  const openSecondTabBtn = document.getElementById('open-second-tab-btn');
   const cancelWaitBtn = document.getElementById('cancel-wait-btn');
   const localIpsContainer = document.getElementById('local-ips-container');
 
   // Elementos del juego (Estadio de penaltis)
   const goalGridContainer = document.getElementById('goal-grid');
   const stadiumArena = document.getElementById('stadium-arena');
-  const confirmChoiceBtn = document.getElementById('confirm-choice-btn');
   const selectedZoneLabel = document.getElementById('selected-zone-label');
   const rivalStatusBadge = document.getElementById('rival-status-badge');
   const myStatusBadge = document.getElementById('my-status-badge');
   const roleInstructions = document.getElementById('role-instructions');
   const soundToggleBtn = document.getElementById('sound-toggle-btn');
   const headerRoomBadge = document.getElementById('header-room-badge');
+
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
 
   // Control de desvanecimiento de carteles cuando ambos han decidido
   let vanishTimeoutId = null;
@@ -119,20 +126,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const asyncSendSmsBtn = document.getElementById('async-send-sms-btn');
   const asyncBackLobbyBtn = document.getElementById('async-back-lobby-btn');
 
-  // Nuevos elementos de partido: H2H, Rey de la Pista, Reloj 12s, Carrusel y Emotes
+  // Nuevos elementos de partido: H2H, Rey de la Pista, Reloj 12s y Carrusel
   const h2hCounterBadge = document.getElementById('h2h-counter-badge');
   const kingQueueBadge = document.getElementById('king-queue-badge');
   const turnTimerBadge = document.getElementById('turn-timer-badge');
   const turnTimerSecondsEl = document.getElementById('turn-timer-seconds');
   const commentatorTextEl = document.getElementById('commentator-text');
-  const emoteBar = document.getElementById('emote-bar');
-  const emoteFloatingBanner = document.getElementById('emote-floating-banner');
-  const aiPersonalitySelect = document.getElementById('ai-personality-select');
-
-  // Elementos de Vitrina de Trofeos e Historial (localStorage)
-  const careerKpiGrid = document.getElementById('career-kpi-grid');
-  const careerTrophiesGrid = document.getElementById('career-trophies-grid');
-  const careerStreakPill = document.getElementById('career-streak-pill');
 
   // Elementos adicionales de navegación de torneo
   const tourneyLeaveBtn = document.getElementById('tourney-leave-btn');
@@ -158,11 +157,19 @@ document.addEventListener('DOMContentLoaded', () => {
   let hasConfirmedChoice = false;
   let isResolvingTurn = false;
   let serverLocalIps = [];
+  let serverPort = null;
   let isInTournament = false;
   let activeTournament = null;
   let myUserId = null;
   let activeMatchRoomId = null;
   let gameOverModalTimer = null;
+
+  function getCurrentPlayerName() {
+    return (network && network.playerName) ||
+      (playerNameInput && playerNameInput.value.trim()) ||
+      localStorage.getItem('penaltazo_player_name') ||
+      null;
+  }
 
   function clearGameOverModalTimer() {
     if (gameOverModalTimer) {
@@ -228,11 +235,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // Obtener IPs locales del servidor para conexiones por Wi-Fi
+  // Obtener IPs locales y puerto del servidor para conexiones por Wi-Fi
   fetch('/api/info')
     .then(r => r.json())
     .then(data => {
       serverLocalIps = data.localIps || [];
+      if (data && data.port) serverPort = String(data.port);
     })
     .catch(() => {});
 
@@ -243,26 +251,43 @@ document.addEventListener('DOMContentLoaded', () => {
     return cleaned || fallback;
   }
 
-  function encodeAsyncChallengePayload({ p, s, d, k, n }) {
+  function deriveAsyncReserves(shots, dives, count = 3) {
+    const xs = [];
+    const xd = [];
+    for (let i = 0; i < count; i++) {
+      const sVal = Number(shots[i % shots.length]) || 0;
+      const dVal = Number(dives[i % dives.length]) || 0;
+      xs.push((sVal + i * 2 + 1) % 6);
+      xd.push((dVal + i * 5 + 2) % 6);
+    }
+    return { xs, xd };
+  }
+
+  function encodeAsyncChallengePayload({ p, s, d, xs, xd, k, n }) {
     const safeName = sanitizePlayerNickname(p, 'Colega');
-    const sanitizeArr = (arr, fallback = [1, 1, 1, 1, 1]) => {
+    const sanitizeArr = (arr, len = 5, fallback = [1, 1, 1, 1, 1]) => {
       const res = Array.isArray(arr)
-        ? arr.slice(0, 5).map(val => {
+        ? arr.slice(0, len).map(val => {
             const num = Number(val);
             return Number.isInteger(num) && num >= 0 && num <= 5 ? num : 1;
           })
         : [...fallback];
-      while (res.length < 5) res.push(1);
+      while (res.length < len) res.push(1);
       return res;
     };
 
-    const safeShots = sanitizeArr(s, [0, 2, 1, 3, 5]);
-    const safeDives = sanitizeArr(d, [1, 1, 1, 1, 1]);
+    const safeShots = sanitizeArr(s, 5, [0, 2, 1, 3, 5]);
+    const safeDives = sanitizeArr(d, 5, [1, 1, 1, 1, 1]);
+    const derived = deriveAsyncReserves(safeShots, safeDives, 3);
+    const safeExtraShots = Array.isArray(xs) && xs.length > 0 ? sanitizeArr(xs, 3, derived.xs) : derived.xs;
+    const safeExtraDives = Array.isArray(xd) && xd.length > 0 ? sanitizeArr(xd, 3, derived.xd) : derived.xd;
 
     const payload = {
       p: safeName,
       s: safeShots,
-      d: safeDives
+      d: safeDives,
+      xs: safeExtraShots,
+      xd: safeExtraDives
     };
     if (typeof k === 'string' && k.length <= 20) payload.k = k;
     if (Number.isInteger(n) && n >= 1 && n <= 99) payload.n = n;
@@ -277,7 +302,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function decodeAndSanitizeAsyncChallenge(rawParam) {
-    if (!rawParam || typeof rawParam !== 'string' || rawParam.length > 512) {
+    if (!rawParam || typeof rawParam !== 'string' || rawParam.length > 768) {
       return null;
     }
     try {
@@ -297,10 +322,10 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!parsed || typeof parsed !== 'object') return null;
       if (!Array.isArray(parsed.d) || parsed.d.length !== 5) return null;
 
-      const sanitizeArr = (arr, fallback = [1, 1, 1, 1, 1]) => {
-        if (!Array.isArray(arr)) return fallback;
+      const sanitizeArr = (arr, len = 5, fallback = [1, 1, 1, 1, 1]) => {
+        if (!Array.isArray(arr) || arr.length < len) return fallback;
         const res = [];
-        for (let i = 0; i < 5; i++) {
+        for (let i = 0; i < len; i++) {
           const val = Number(arr[i]);
           if (!Number.isInteger(val) || val < 0 || val > 5) return fallback;
           res.push(val);
@@ -308,8 +333,11 @@ document.addEventListener('DOMContentLoaded', () => {
         return res;
       };
 
-      const sanitizedDives = sanitizeArr(parsed.d, [1, 1, 1, 1, 1]);
-      const sanitizedShots = sanitizeArr(parsed.s, [0, 2, 1, 3, 5]);
+      const sanitizedDives = sanitizeArr(parsed.d, 5, [1, 1, 1, 1, 1]);
+      const sanitizedShots = sanitizeArr(parsed.s, 5, [0, 2, 1, 3, 5]);
+      const derived = deriveAsyncReserves(sanitizedShots, sanitizedDives, 3);
+      const sanitizedExtraShots = sanitizeArr(parsed.xs, 3, derived.xs);
+      const sanitizedExtraDives = sanitizeArr(parsed.xd, 3, derived.xd);
 
       const safePlayerName = sanitizePlayerNickname(parsed.p, 'Colega');
       const safeKit = typeof parsed.k === 'string' ? parsed.k.replace(/[^a-z0-9_-]/gi, '').slice(0, 20) : null;
@@ -318,6 +346,8 @@ document.addEventListener('DOMContentLoaded', () => {
         p: safePlayerName,
         s: sanitizedShots,
         d: sanitizedDives,
+        xs: sanitizedExtraShots,
+        xd: sanitizedExtraDives,
         k: safeKit
       };
     } catch (err) {
@@ -478,8 +508,6 @@ document.addEventListener('DOMContentLoaded', () => {
     gameOverModal.classList.add('hidden');
     if (asyncShareModal) asyncShareModal.classList.add('hidden');
     if (roomShareModal) roomShareModal.classList.add('hidden');
-    if (resultShareModal) resultShareModal.classList.add('hidden');
-    if (tourneyShareModal) tourneyShareModal.classList.add('hidden');
     if (resultShareModal) resultShareModal.classList.add('hidden');
     if (tourneyShareModal) tourneyShareModal.classList.add('hidden');
 
@@ -858,7 +886,7 @@ document.addEventListener('DOMContentLoaded', () => {
     updateActiveShooterAppearance('P1');
 
     if (h2hCounterBadge) {
-      h2hCounterBadge.innerHTML = `⚔️ H2H: <strong>${p1Name} 0</strong> - <strong>0 ${p2Name}</strong>`;
+      h2hCounterBadge.innerHTML = `⚔️ H2H: <strong>${escapeHtml(p1Name)} 0</strong> - <strong>0 ${escapeHtml(p2Name)}</strong>`;
     }
     if (kingQueueBadge) {
       kingQueueBadge.classList.add('hidden');
@@ -989,13 +1017,6 @@ document.addEventListener('DOMContentLoaded', () => {
     soundToggleBtn.setAttribute('title', isMuted ? 'Sonido desactivado' : 'Sonido activado');
   });
 
-  const unlockAudio = () => {
-    if (window.soundEngine) window.soundEngine.init();
-  };
-  ['click', 'touchstart', 'touchend', 'pointerdown', 'keydown'].forEach(evt => {
-    document.addEventListener(evt, unlockAudio, { passive: true });
-  });
-
   // --- EVENTOS DEL LOBBY PRINCIPAL ---
   function getSelectedLobbyPenalties() {
     const el = document.querySelector('input[name="lobby-penalties"]:checked');
@@ -1084,6 +1105,7 @@ document.addEventListener('DOMContentLoaded', () => {
   ];
 
   function prepareAsyncRecordStep(stepNumber) {
+    resetTurnDecisionVanish();
     isResolvingTurn = false;
     hasConfirmedChoice = false;
     mySelectedCell = null;
@@ -1133,11 +1155,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const name = explicitName || requireValidPlayerName();
     if (!name) return;
 
+    network.cancelPendingTimers();
     isInTournament = false;
     activeTournament = null;
+    activeMatchRoomId = null;
     myRole = 'P1';
     const [k1, k2] = kitsCatalog ? kitsCatalog.pickRandomKitPair() : ['carbayon', 'naranja'];
     matchKits = { P1: k1, P2: k2 };
+    resetGameScreenForNewMatch();
 
     gameOverModal.classList.add('hidden');
     if (asyncShareModal) asyncShareModal.classList.add('hidden');
@@ -1161,6 +1186,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   network.on('async_record_started', ({ playerName }) => {
     stopClientTurnTimer();
+    resetTurnDecisionVanish();
     if (turnTimerBadge) turnTimerBadge.classList.add('hidden');
     if (turnTimerBarTrack) turnTimerBarTrack.classList.add('hidden');
 
@@ -1190,7 +1216,8 @@ document.addEventListener('DOMContentLoaded', () => {
       penaltiesPerPlayer: 5,
       myRole: 'P1',
       showActiveDot: true,
-      isAsyncChallenge: true
+      isAsyncChallenge: true,
+      isAsyncRecording: true
     });
 
     prepareAsyncRecordStep(1);
@@ -1205,8 +1232,8 @@ document.addEventListener('DOMContentLoaded', () => {
       myStatusBadge.className = 'status-badge ready';
       myStatusBadge.innerHTML = `✅ Tiro #${round}`;
     } else {
-      if (animator && animator.keeperEl) {
-        animator.keeperEl.className = `goalkeeper-sprite dive-r${row}-c${col}`;
+      if (animator && typeof animator.previewKeeperDive === 'function') {
+        animator.previewKeeperDive(row, col);
       }
       if (window.soundEngine) window.soundEngine.playSave();
       myStatusBadge.className = 'status-badge ready';
@@ -1240,13 +1267,14 @@ document.addEventListener('DOMContentLoaded', () => {
       penaltiesPerPlayer: 5,
       myRole: 'P1',
       showActiveDot: !isComplete,
-      isAsyncChallenge: true
+      isAsyncChallenge: true,
+      isAsyncRecording: true
     });
 
     if (!isComplete) {
       setTimeout(() => {
         prepareAsyncRecordStep(stepNumber + 1);
-      }, 460);
+      }, role === 'keeper' ? 580 : 460);
     } else {
       setCommentatorText('🔒 ¡Tanda completa (5 tiros y 5 paradas) grabada con éxito! Generando tu enlace...', 'goal');
       setTimeout(() => {
@@ -1265,7 +1293,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let baseUrl = window.location.origin;
     if ((window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') && serverLocalIps.length > 0) {
-      baseUrl = `http://${serverLocalIps[0]}:3000`;
+      const port = serverPort || window.location.port;
+      baseUrl = `http://${serverLocalIps[0]}${port ? `:${port}` : ''}`;
     }
     const challengeUrl = `${baseUrl}/?desafio=${encodeURIComponent(token)}`;
 
@@ -1364,7 +1393,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let shareUrl = `${baseUrl}/?room=${encodeURIComponent(roomId)}`;
     if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
       if (serverLocalIps.length > 0) {
-        shareUrl = `http://${serverLocalIps[0]}:3000/?room=${encodeURIComponent(roomId)}`;
+        const port = serverPort || window.location.port;
+        shareUrl = `http://${serverLocalIps[0]}${port ? `:${port}` : ''}/?room=${encodeURIComponent(roomId)}`;
       }
     }
 
@@ -1416,14 +1446,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (localIpsContainer && serverLocalIps.length > 0) {
       localIpsContainer.innerHTML = `
         <span class="wifi-hint">Para jugar desde tu móvil en la misma Wi-Fi:</span>
-        <code class="ip-code">${shareUrl}</code>
+        <code class="ip-code">${escapeHtml(shareUrl)}</code>
       `;
-    }
-
-    if (openSecondTabBtn) {
-      openSecondTabBtn.onclick = () => {
-        window.open(`/?room=${encodeURIComponent(roomId)}`, '_blank');
-      };
     }
   }
 
@@ -1461,8 +1485,12 @@ document.addEventListener('DOMContentLoaded', () => {
   function showToast(msg) {
     copyToast.textContent = msg;
     copyToast.classList.add('visible');
-    setTimeout(() => {
+    if (window._penaltazoToastTimer) {
+      clearTimeout(window._penaltazoToastTimer);
+    }
+    window._penaltazoToastTimer = setTimeout(() => {
       copyToast.classList.remove('visible');
+      window._penaltazoToastTimer = null;
     }, 3000);
   }
 
@@ -1478,27 +1506,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Si el usuario ya está disputando un partido del torneo en pantalla de juego, sincronizar datos sin sacarlo al cuadro
     if (network.activeTournamentMatch && (gameScreen && !gameScreen.classList.contains('hidden'))) {
-      tournamentView.setTournamentData(tournament, myId, isHost, network.clientId, savedPlayerName);
+      tournamentView.setTournamentData(tournament, myId, isHost, network.clientId, getCurrentPlayerName());
       return;
     }
 
     if (tournament.status === 'lobby') {
       showScreen(tournamentLobbyScreen);
-      tournamentView.renderLobby(tournament, myId, isHost, network.clientId, savedPlayerName);
+      tournamentView.renderLobby(tournament, myId, isHost, network.clientId, getCurrentPlayerName());
     } else {
       showScreen(tournamentBracketScreen);
-      tournamentView.renderBracket(tournament, myId, network.clientId, savedPlayerName);
+      tournamentView.renderBracket(tournament, myId, network.clientId, getCurrentPlayerName());
     }
   });
 
   network.on('tournament_updated', (tournament) => {
     activeTournament = tournament;
     if (tournament.status === 'lobby') {
-      tournamentView.renderLobby(tournament, myUserId, undefined, network.clientId, savedPlayerName);
+      tournamentView.renderLobby(tournament, myUserId, undefined, network.clientId, getCurrentPlayerName());
     } else {
       const inGame = gameScreen && !gameScreen.classList.contains('hidden');
       if (!inGame) {
-        tournamentView.renderBracket(tournament, myUserId, network.clientId, savedPlayerName);
+        tournamentView.renderBracket(tournament, myUserId, network.clientId, getCurrentPlayerName());
       }
     }
   });
@@ -1506,7 +1534,7 @@ document.addEventListener('DOMContentLoaded', () => {
   network.on('tournament_started', (tournament) => {
     activeTournament = tournament;
     showScreen(tournamentBracketScreen);
-    tournamentView.renderBracket(tournament, myUserId, network.clientId, savedPlayerName);
+    tournamentView.renderBracket(tournament, myUserId, network.clientId, getCurrentPlayerName());
     showToast('⚽ ¡El torneo ha comenzado! Revisa tu emparejamiento.');
   });
 
@@ -1514,8 +1542,12 @@ document.addEventListener('DOMContentLoaded', () => {
     activeTournament = tournament;
     const inGame = gameScreen && !gameScreen.classList.contains('hidden');
     if (!inGame) {
-      tournamentView.renderBracket(tournament, myUserId, network.clientId, savedPlayerName);
+      tournamentView.renderBracket(tournament, myUserId, network.clientId, getCurrentPlayerName());
     }
+  });
+
+  network.on('tournament_notice', ({ message }) => {
+    if (message) showToast(message);
   });
 
   network.on('tournament_error', ({ message }) => {
@@ -1632,8 +1664,8 @@ document.addEventListener('DOMContentLoaded', () => {
           turnTimerBarFill.style.width = '0%';
         }
         stopClientTurnTimer();
-        // Si estamos en modo IA y no hemos elegido en 12 segundos, disparar/tirarse al azar
-        if (network.mode === 'ai' && !hasConfirmedChoice && !isResolvingTurn) {
+        // Si estamos en modo IA o desafío asíncrono y no hemos elegido en 12 segundos, disparar/tirarse al azar
+        if ((network.mode === 'ai' || network.mode === 'async_play') && !hasConfirmedChoice && !isResolvingTurn) {
           const randRow = Math.random() < 0.5 ? 0 : 1;
           const randCol = Math.floor(Math.random() * 3);
           hasConfirmedChoice = true;
@@ -1663,14 +1695,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (h2hCounterBadge) {
       const streakTxt = streak >= 2 ? ` • 👑 Racha: ${streak}` : '';
-      h2hCounterBadge.innerHTML = `⚔️ H2H: <strong>${p1Label} ${sWins.P1 || 0}</strong> - <strong>${sWins.P2 || 0} ${p2Label}</strong>${streakTxt}`;
+      h2hCounterBadge.innerHTML = `⚔️ H2H: <strong>${escapeHtml(p1Label)} ${sWins.P1 || 0}</strong> - <strong>${sWins.P2 || 0} ${escapeHtml(p2Label)}</strong>${streakTxt}`;
     }
 
     const queue = roomState.challengerQueue || [];
     if (kingQueueBadge) {
       if (queue.length > 0) {
         kingQueueBadge.classList.remove('hidden');
-        const queueNames = queue.map(c => c.name).join(', ');
+        const queueNames = queue.map(c => escapeHtml(c.name)).join(', ');
         kingQueueBadge.innerHTML = `👑 Rey de la Pista • En cola (${queue.length}): <strong>${queueNames}</strong>`;
       } else {
         kingQueueBadge.classList.add('hidden');
@@ -1845,7 +1877,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const shooterDisplayName = playerNames[shooterRole] || 'El delantero';
     const keeperDisplayName = playerNames[keeperRole] || 'el guardameta';
     if (network.mode === 'async_play') {
-      setCommentatorText(`⚔️ Desafío Asíncrono (Penalti #${(turnIndex || 0) + 1} de 5): ¡Chuta ${shooterDisplayName} contra la estirada programada de ${keeperDisplayName}!`, 'normal');
+      const roundLabel = isSuddenDeath
+        ? `Muerte Súbita (Ronda ${suddenDeathRound || 1})`
+        : `Ronda ${Math.min(currentPenaltiesPerPlayer || 5, Math.floor((turnIndex || 0) / 2) + 1)} de ${currentPenaltiesPerPlayer || 5}`;
+      if (amIShooter) {
+        setCommentatorText(`⚔️ Desafío Asíncrono (${roundLabel}): ¡Chutas tú (${shooterDisplayName}) contra la estirada programada de ${keeperDisplayName}!`, isSuddenDeath ? 'urgent' : 'normal');
+      } else {
+        setCommentatorText(`⚔️ Desafío Asíncrono (${roundLabel}): ¡Para tú (${keeperDisplayName}) ante el disparo programado de ${shooterDisplayName}!`, isSuddenDeath ? 'urgent' : 'normal');
+      }
     } else if (isSuddenDeath) {
       setCommentatorText(`🔥 ¡MUERTE SÚBITA (Ronda ${suddenDeathRound})! Chuta ${shooterDisplayName} ante ${keeperDisplayName}. ¡El que falle se queda sin red!`, 'urgent');
     } else {
@@ -1866,9 +1905,13 @@ document.addEventListener('DOMContentLoaded', () => {
         activeMatchRoomId = null;
         network.leaveTournamentMatch();
         resetGameScreenForNewMatch();
+        if (activeTournament && activeTournament.id) {
+          headerRoomBadge.textContent = `Torneo: ${activeTournament.id}`;
+          headerRoomBadge.classList.remove('hidden');
+        }
         showScreen(tournamentBracketScreen);
         if (activeTournament) {
-          tournamentView.renderBracket(activeTournament, myUserId, network.clientId, savedPlayerName);
+          tournamentView.renderBracket(activeTournament, myUserId, network.clientId, getCurrentPlayerName());
         }
       }
       return;
@@ -2028,7 +2071,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const char = (data && data.aiCharacter) || network.aiCharacter;
       if (char) {
         showToast(`⚽ Rival: ${char.name} (${char.levelTitle})`);
-        setCommentatorText(char.intro, 'normal');
+        setCommentatorText(`🎙️ ¡Duelo contra ${char.name} (${char.levelTitle})! Empieza chutando ${playerNames.P1}.`, 'normal');
       }
     }
   });
@@ -2181,16 +2224,25 @@ document.addEventListener('DOMContentLoaded', () => {
     const queue = (lastRoomState && Array.isArray(lastRoomState.challengerQueue)) ? lastRoomState.challengerQueue : [];
     if (queue.length > 0 && !isInTournament) {
       const nextChallenger = queue[0].name;
-      rematchStatus.innerHTML = `👑 <strong>¡Modo Rey de la Pista!</strong> Siguiente retador en cola: <strong>${nextChallenger}</strong>`;
+      const safeChallenger = escapeHtml(nextChallenger);
+      const kingRole = (lastGameOverData && lastGameOverData.winner) || (lastRoomState && lastRoomState.kingRole) || 'P1';
+      rematchStatus.innerHTML = `👑 <strong>¡Modo Rey de la Pista!</strong> Siguiente retador en cola: <strong>${safeChallenger}</strong>`;
       rematchStatus.classList.add('rematch-requested-alert');
-      if (myRole === 'spectator') {
-        rematchBtn.setAttribute('disabled', 'true');
-        rematchBtn.textContent = `👑 Esperando a que el Rey acepte el reto de ${nextChallenger}...`;
-      } else {
+      if (myRole === kingRole) {
         rematchBtn.removeAttribute('disabled');
         rematchBtn.classList.remove('btn-primary');
         rematchBtn.classList.add('btn-confirm', 'pulse-btn');
-        rematchBtn.innerHTML = `👑 ¡DEFENDER TRONO VS ${nextChallenger.toUpperCase()}!`;
+        rematchBtn.innerHTML = `👑 ¡DEFENDER TRONO VS ${escapeHtml(String(nextChallenger).toUpperCase())}!`;
+      } else if (myRole === 'spectator') {
+        rematchBtn.setAttribute('disabled', 'true');
+        rematchBtn.classList.remove('btn-confirm', 'pulse-btn');
+        rematchBtn.classList.add('btn-primary');
+        rematchBtn.textContent = `👑 Esperando a que el Rey acepte el reto de ${nextChallenger}...`;
+      } else {
+        rematchBtn.setAttribute('disabled', 'true');
+        rematchBtn.classList.remove('btn-confirm', 'pulse-btn');
+        rematchBtn.classList.add('btn-primary');
+        rematchBtn.textContent = `🔄 Pasas a la cola — Esperando a que el Rey defienda ante ${nextChallenger}...`;
       }
       return;
     }
@@ -2250,6 +2302,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const isSpectator = (myRole === 'spectator');
       const isAsync = Boolean(data.isAsyncChallenge || network.mode === 'async_play');
       const asyncRivalName = (network.asyncChallenger && network.asyncChallenger.p) ? network.asyncChallenger.p : playerNames.P2;
+      const safeAsyncRivalUpper = escapeHtml(String(asyncRivalName).toUpperCase());
 
       if (isAsync) {
         if (data.winner === 'tie') {
@@ -2257,12 +2310,12 @@ document.addEventListener('DOMContentLoaded', () => {
           gameOverTitle.className = 'game-over-title victory';
           gameOverSubtitle.textContent = `Gran igualdad (${data.scores.P1} - ${data.scores.P2}) en la tanda ante ${asyncRivalName}. ¡Pídele la revancha o devuélvele el reto!`;
         } else if (iWon) {
-          gameOverTitle.innerHTML = `🏆 ¡¡HAS GANADO LA TANDA ANTE ${asyncRivalName.toUpperCase()}!!`;
+          gameOverTitle.innerHTML = `🏆 ¡¡HAS GANADO LA TANDA ANTE ${safeAsyncRivalUpper}!!`;
           gameOverTitle.className = 'game-over-title victory';
           gameOverSubtitle.textContent = `Te has impuesto por ${data.scores.P2} a ${data.scores.P1} goles frente a sus tiros y paradas grabadas.`;
           if (window.soundEngine) window.soundEngine.playCrowdCheer(true);
         } else {
-          gameOverTitle.innerHTML = `💔 ${asyncRivalName.toUpperCase()} SE LLEVA LA TANDA`;
+          gameOverTitle.innerHTML = `💔 ${safeAsyncRivalUpper} SE LLEVA LA TANDA`;
           gameOverTitle.className = 'game-over-title defeat';
           gameOverSubtitle.textContent = `${asyncRivalName} se impuso por ${data.scores.P1} a ${data.scores.P2} goles. ¡Devuélvele el reto y tómate la revancha!`;
         }
@@ -2315,16 +2368,18 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
 
+      const safeP1Label = escapeHtml(myRole === 'P1' ? `${playerNames.P1} (Tú)` : playerNames.P1);
+      const safeP2Label = escapeHtml(myRole === 'P2' ? `${playerNames.P2} (Tú)` : playerNames.P2);
       gameOverScores.innerHTML = `
         <div class="final-score-box">
           <div class="score-team">
             <span class="team-score">${data.scores.P1}</span>
-            <span class="team-label">${myRole === 'P1' ? `${playerNames.P1} (Tú)` : playerNames.P1}</span>
+            <span class="team-label">${safeP1Label}</span>
           </div>
           <div class="score-vs">-</div>
           <div class="score-team">
             <span class="team-score">${data.scores.P2}</span>
-            <span class="team-label">${myRole === 'P2' ? `${playerNames.P2} (Tú)` : playerNames.P2}</span>
+            <span class="team-label">${safeP2Label}</span>
           </div>
         </div>
       `;
@@ -2347,9 +2402,13 @@ document.addEventListener('DOMContentLoaded', () => {
     activeMatchRoomId = null;
     network.leaveTournamentMatch();
     resetGameScreenForNewMatch();
+    if (activeTournament && activeTournament.id) {
+      headerRoomBadge.textContent = `Torneo: ${activeTournament.id}`;
+      headerRoomBadge.classList.remove('hidden');
+    }
     showScreen(tournamentBracketScreen);
     if (activeTournament) {
-      tournamentView.renderBracket(activeTournament, myUserId, network.clientId, savedPlayerName);
+      tournamentView.renderBracket(activeTournament, myUserId, network.clientId, getCurrentPlayerName());
       if (activeTournament.status === 'completed' && activeTournament.champion) {
         tournamentView.showChampionModal(activeTournament);
       }
@@ -2383,9 +2442,13 @@ document.addEventListener('DOMContentLoaded', () => {
       activeMatchRoomId = null;
       network.leaveTournamentMatch();
       resetGameScreenForNewMatch();
+      if (activeTournament && activeTournament.id) {
+        headerRoomBadge.textContent = `Torneo: ${activeTournament.id}`;
+        headerRoomBadge.classList.remove('hidden');
+      }
       showScreen(tournamentBracketScreen);
       if (activeTournament) {
-        tournamentView.renderBracket(activeTournament, myUserId, network.clientId, savedPlayerName);
+        tournamentView.renderBracket(activeTournament, myUserId, network.clientId, getCurrentPlayerName());
       }
     } else {
       window.location.href = window.location.pathname;
@@ -2499,11 +2562,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const stripsBlock = `${p1CleanName}: ${p1Strip}\n${p2CleanName}: ${p2Strip}`;
 
-    let shareTargetUrl = 'https://penaltazo.com';
+    let shareTargetUrl = window.location.origin;
     if (isAsync && window.location.search.includes('desafio=')) {
-      shareTargetUrl = `https://penaltazo.com/${window.location.search}`;
+      shareTargetUrl = `${window.location.origin}/${window.location.search}`;
     } else if (network.mode === 'multiplayer' && network.roomId && !String(network.roomId).includes('_r')) {
-      shareTargetUrl = `https://penaltazo.com/?room=${encodeURIComponent(network.roomId)}`;
+      shareTargetUrl = `${window.location.origin}/?room=${encodeURIComponent(network.roomId)}`;
     }
 
     return (
@@ -2517,12 +2580,12 @@ document.addEventListener('DOMContentLoaded', () => {
   function getShareTargetUrl() {
     const isAsync = Boolean((lastGameOverData && lastGameOverData.isAsyncChallenge) || network.mode === 'async_play');
     if (isAsync && window.location.search.includes('desafio=')) {
-      return `https://penaltazo.com/${window.location.search}`;
+      return `${window.location.origin}/${window.location.search}`;
     }
     if (network.mode === 'multiplayer' && network.roomId && !String(network.roomId).includes('_r')) {
-      return `https://penaltazo.com/?room=${encodeURIComponent(network.roomId)}`;
+      return `${window.location.origin}/?room=${encodeURIComponent(network.roomId)}`;
     }
-    return 'https://penaltazo.com';
+    return window.location.origin;
   }
 
   function copyTextWithFallback(text, toastMessage = '📋 ¡Copiado al portapapeles! Pégalo en WhatsApp') {
@@ -2559,8 +2622,10 @@ document.addEventListener('DOMContentLoaded', () => {
   // Helper para generar el Canvas Blob de la tarjeta oficial
   function generateResultCardBlob(callback) {
     const scores = (lastGameOverData && lastGameOverData.scores) ? lastGameOverData.scores : lastScores;
-    const winnerRole = (lastGameOverData && lastGameOverData.winner) ? lastGameOverData.winner : (scores.P1 >= scores.P2 ? 'P1' : 'P2');
-    const winnerName = playerNames[winnerRole] || 'Campeón';
+    const winnerRole = (lastGameOverData && lastGameOverData.winner)
+      ? lastGameOverData.winner
+      : ((scores.P1 === scores.P2) ? 'tie' : (scores.P1 > scores.P2 ? 'P1' : 'P2'));
+    const winnerName = winnerRole === 'tie' ? null : (playerNames[winnerRole] || 'Campeón');
     const sWins = (lastRoomState && lastRoomState.seriesWins) ? lastRoomState.seriesWins : { P1: 0, P2: 0 };
 
     const canvas = document.createElement('canvas');
@@ -2586,7 +2651,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     ctx.fillStyle = '#ffffff';
     ctx.font = '800 26px Montserrat, sans-serif';
-    ctx.fillText(`🏆 ¡${winnerName.toUpperCase()} SE LLEVA LA TANDA DE PENALTIS!`, 400, 118);
+    const headlineText = winnerRole === 'tie'
+      ? '🤝 ¡EMPATE EN LA TANDA DE PENALTIS!'
+      : `🏆 ¡${winnerName.toUpperCase()} SE LLEVA LA TANDA DE PENALTIS!`;
+    ctx.fillText(headlineText, 400, 118);
 
     ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
     ctx.fillRect(80, 148, 640, 165);
@@ -2611,7 +2679,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     ctx.fillStyle = '#fef08a';
     ctx.font = '700 20px Montserrat, sans-serif';
-    ctx.fillText(`⚔️ Balance H2H Serie: ${playerNames.P1} ${sWins.P1 || 0} - ${sWins.P2 || 0} ${playerNames.P2}`, 400, 358);
+    const hasSeriesStats = ((sWins.P1 || 0) + (sWins.P2 || 0) > 0) && !isInTournament && network.mode !== 'async_play';
+    const subFooterText = hasSeriesStats
+      ? `⚔️ Balance H2H Serie: ${playerNames.P1} ${sWins.P1 || 0} - ${sWins.P2 || 0} ${playerNames.P2}`
+      : (isInTournament
+          ? '🏆 Partido oficial de Torneo Eliminatorio'
+          : (network.mode === 'async_play' ? '⚔️ Desafío Asíncrono por Enlace' : '⚽ Tanda oficial ¡PENALTAZO!'));
+    ctx.fillText(subFooterText, 400, 358);
 
     ctx.fillStyle = '#cbd5e1';
     ctx.font = '700 16px Montserrat, sans-serif';
@@ -2639,8 +2713,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (tourneyChampionShareBtn && resultShareModal) {
     tourneyChampionShareBtn.addEventListener('click', () => {
-      const myName = (network && network.playerName) || 'Campeón';
-      customShareTextOverride = `🏆 ¡¡Me he coronado CAMPEÓN del torneo en ¡PENALTAZO!! ⚽🥇\n¡Ven a disputar tandas de penaltis online gratis!\nJuega aquí: ${window.location.origin}`;
+      const champ = activeTournament && activeTournament.champion;
+      const amIChampion = champ && tournamentView && tournamentView.isParticipantMe(champ);
+      if (amIChampion) {
+        customShareTextOverride = `🏆 ¡¡Me he coronado CAMPEÓN del torneo en ¡PENALTAZO!! ⚽🥇\n¡Ven a disputar tandas de penaltis online gratis!\nJuega aquí: ${window.location.origin}`;
+      } else {
+        const champLabel = (champ && champ.name) ? champ.name : 'el campeón';
+        const tourneyLabel = (activeTournament && activeTournament.name) ? ` "${activeTournament.name}"` : '';
+        customShareTextOverride = `🏆 ¡${champLabel} se ha coronado CAMPEÓN del torneo${tourneyLabel} en ¡PENALTAZO! ⚽🥇\n¡Ven a disputar tandas de penaltis online gratis!\nJuega aquí: ${window.location.origin}`;
+      }
       const resTitle = document.getElementById('result-share-modal-title');
       const resSub = document.getElementById('result-share-modal-subtitle');
       if (resTitle) resTitle.textContent = 'Compartir Título de Campeón';
@@ -2854,13 +2935,23 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // --- INICIALIZACIÓN SEGURA DE BLOQUES GOOGLE ADSENSE ---
+  // Cambia a true si deseas volver a mostrar los espacios reservados mientras no haya ca-pub real.
+  const SHOW_AD_PLACEHOLDERS = false;
+
   function initAdSenseSlots() {
+    if (SHOW_AD_PLACEHOLDERS) {
+      document.body.removeAttribute('data-ad-placeholders');
+    } else {
+      document.body.setAttribute('data-ad-placeholders', 'hidden');
+    }
     try {
       const adSlots = document.querySelectorAll('ins.adsbygoogle');
       adSlots.forEach((slot) => {
         const client = slot.getAttribute('data-ad-client') || '';
         // Solo empujar si el usuario ya ha puesto su ca-pub real (distinto del placeholder 0000000000000000)
         if (client && !client.includes('0000000000000000') && !slot.getAttribute('data-adsbygoogle-status')) {
+          const container = slot.closest('.ad-slot-container');
+          if (container) container.classList.add('ad-slot-active');
           (window.adsbygoogle = window.adsbygoogle || []).push({});
           const placeholder = slot.parentElement?.querySelector('.ad-placeholder-banner');
           if (placeholder) placeholder.style.display = 'none';

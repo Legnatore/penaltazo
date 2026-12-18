@@ -42,6 +42,43 @@ class PenaltyAnimator {
     this.povGloves.className = 'keeper-pov-gloves';
   }
 
+  previewKeeperDive(row, col) {
+    if (!this.goalkeeper || !this.goalGrid) return;
+    const keeperCellEl = this.goalGrid.getCellElement(row, col);
+    if (!keeperCellEl) return;
+
+    const goalStructEl = this.goalkeeper.parentElement || this.arena;
+    if (!goalStructEl) return;
+    const goalStructRect = goalStructEl.getBoundingClientRect();
+    const keeperCellRect = keeperCellEl.getBoundingClientRect();
+    if (goalStructRect.width <= 0 || goalStructRect.height <= 0) return;
+
+    const targetKeeperX = ((keeperCellRect.left + keeperCellRect.width / 2 - goalStructRect.left) / goalStructRect.width) * 100;
+    const targetKeeperY = ((keeperCellRect.top + keeperCellRect.height / 2 - goalStructRect.top) / goalStructRect.height) * 100;
+
+    let diveAngle = 0;
+    this.goalkeeper.classList.remove('diving', 'jumping', 'crouching', 'saving');
+    if (col === 0) {
+      diveAngle = row === 0 ? -48 : -68;
+      this.goalkeeper.classList.add('diving');
+    } else if (col === 2) {
+      diveAngle = row === 0 ? 48 : 68;
+      this.goalkeeper.classList.add('diving');
+    } else if (row === 0 && col === 1) {
+      diveAngle = 0;
+      this.goalkeeper.classList.add('jumping');
+    } else {
+      diveAngle = 0;
+      this.goalkeeper.classList.add('crouching');
+    }
+
+    const kDur = 360;
+    this.goalkeeper.style.transition = `left ${kDur}ms cubic-bezier(0.22, 1, 0.36, 1), top ${kDur}ms cubic-bezier(0.22, 1, 0.36, 1), transform ${kDur}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+    this.goalkeeper.style.left = `${targetKeeperX}%`;
+    this.goalkeeper.style.top = `${targetKeeperY}%`;
+    this.goalkeeper.style.transform = `translate(-50%, -50%) scale(0.92) rotate(${diveAngle}deg)`;
+  }
+
   resetPositions() {
     const isKeeperView = (this.currentPerspective === 'keeper');
 
@@ -445,6 +482,15 @@ class PenaltyAnimator {
     }
   }
 
+  escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   showCelebrationBanner(title, type, subtitle, isFavorable = true) {
     if (this.arena) {
       this.arena.classList.add('crowd-celebrating');
@@ -455,8 +501,8 @@ class PenaltyAnimator {
     this.bannerOverlay.innerHTML = `
       <div class="banner-content">
         <div class="banner-icon">${type === 'goal' ? '⚽' : '🧤'}</div>
-        <div class="banner-title">${title}</div>
-        <div class="banner-sub">${subtitle}</div>
+        <div class="banner-title">${this.escapeHtml(title)}</div>
+        <div class="banner-sub">${this.escapeHtml(subtitle)}</div>
       </div>
     `;
   }

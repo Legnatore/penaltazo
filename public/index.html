@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
   <!-- 1. SEO On-Page Principal -->
   <title>¡PENALTAZO! | Juego de Penaltis Online y Tanda de Penaltis Multijugador Gratis</title>
@@ -10,7 +10,7 @@
   <meta name="keywords" content="juego de fútbol, penaltis, juego de penaltis online, tanda de penaltis multijugador, simulador de penaltis, juego de penaltis gratis, fútbol navegador, torneos de penaltis">
   <meta name="author" content="Legnatore">
   <meta name="robots" content="index, follow, max-image-preview:large">
-  <link rel="canonical" href="https://penaltazo.com/">
+  <link rel="canonical" href="https://penaltazo.cloud.run/">
 
   <!-- 2. PWA & Mobile Web App Meta Tags -->
   <link rel="manifest" href="/manifest.json">
@@ -28,10 +28,10 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="¡PENALTAZO!">
   <meta property="og:locale" content="es_ES">
-  <meta property="og:url" content="https://penaltazo.com/">
+  <meta property="og:url" content="https://penaltazo.cloud.run/">
   <meta property="og:title" content="⚽ ¡PENALTAZO! — ¿Te atreves a echar una tanda de penaltis online?">
   <meta property="og:description" content="Elige tu escuadra en secreto o lánzate bajo palos. Duelos 1v1 en tiempo real, torneos de hasta 16 jugadores y modo práctica gratis sin instalar nada.">
-  <meta property="og:image" content="https://penaltazo.com/assets/icons/og-image.jpg">
+  <meta property="og:image" content="https://penaltazo.cloud.run/assets/icons/og-image.jpg">
   <meta property="og:image:width" content="1024">
   <meta property="og:image:height" content="1024">
   <meta property="og:image:alt" content="Portería 3x2 y balón del juego de fútbol ¡PENALTAZO!">
@@ -40,7 +40,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="⚽ ¡PENALTAZO! | Simulador y Juego de Penaltis Online Multijugador">
   <meta name="twitter:description" content="Duelo táctico de penaltis 3x2 a ciegas en tiempo real. ¡Entra y demuestra quién manda desde los once metros!">
-  <meta name="twitter:image" content="https://penaltazo.com/assets/icons/og-image.jpg">
+  <meta name="twitter:image" content="https://penaltazo.cloud.run/assets/icons/og-image.jpg">
 
   <!-- 5. Datos Estructurados Schema.org (JSON-LD VideoGame) -->
   <script type="application/ld+json">
@@ -84,10 +84,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Montserrat:ital,wght@0,500;0,700;0,800;0,900;1,800&family=Press+Start+2P&family=Teko:wght@600;700&family=VT323&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=5.8">
-  <link rel="stylesheet" href="css/animations.css?v=5.8">
+  <link rel="stylesheet" href="css/style.css?v=5.9">
+  <link rel="stylesheet" href="css/animations.css?v=5.9">
 </head>
-<body>
+<body data-ad-placeholders="hidden">
   <!-- Encabezado de la aplicación -->
   <header class="app-header">
     <div class="header-logo">
@@ -1144,10 +1144,10 @@
       <a href="https://ko-fi.com/legnatore" target="_blank" rel="noopener noreferrer" class="kofi-pill-btn kofi-footer-btn" title="Invítame a un café en Ko-fi">
         <span>☕</span> Ko-fi
       </a>
-      <a href="https://twitter.com/intent/tweet?text=%C2%A1Juega%20a%20PENALTAZO!%20Duelos%20de%20penaltis%20online%20gratis&url=https://penaltazo.com" target="_blank" rel="noopener noreferrer" class="footer-social-pill" title="Compartir en X / Twitter">
+      <a href="https://twitter.com/intent/tweet?text=%C2%A1Juega%20a%20PENALTAZO!%20Duelos%20de%20penaltis%20online%20gratis&url=https://penaltazo.cloud.run" target="_blank" rel="noopener noreferrer" class="footer-social-pill" title="Compartir en X / Twitter">
         <span>🐦</span> X
       </a>
-      <a href="https://api.whatsapp.com/send?text=%C2%A1Vamos%20a%20echar%20una%20tanda%20de%20penaltis!%20Juega%20gratis%20en%20https://penaltazo.com" target="_blank" rel="noopener noreferrer" class="footer-social-pill" title="Compartir por WhatsApp">
+      <a href="https://api.whatsapp.com/send?text=%C2%A1Vamos%20a%20echar%20una%20tanda%20de%20penaltis!%20Juega%20gratis%20en%20https://penaltazo.cloud.run" target="_blank" rel="noopener noreferrer" class="footer-social-pill" title="Compartir por WhatsApp">
         <span>💬</span> WhatsApp
       </a>
     </div>
@@ -1165,14 +1165,14 @@
 
   <!-- Scripts: Socket.io primero, luego módulos -->
   <script src="/socket.io/socket.io.js"></script>
-  <script src="js/audio.js?v=5.8"></script>
-  <script src="js/ai-opponent.js?v=5.8"></script>
-  <script src="js/goal-grid.js?v=5.8"></script>
-  <script src="js/animation.js?v=5.8"></script>
-  <script src="js/scoreboard.js?v=5.8"></script>
-  <script src="js/kits.js?v=5.8"></script>
-  <script src="js/tournament.js?v=5.8"></script>
-  <script src="js/network.js?v=5.8"></script>
-  <script src="js/main.js?v=5.8"></script>
+  <script src="js/audio.js?v=5.9"></script>
+  <script src="js/ai-opponent.js?v=5.9"></script>
+  <script src="js/goal-grid.js?v=5.9"></script>
+  <script src="js/animation.js?v=5.9"></script>
+  <script src="js/scoreboard.js?v=5.9"></script>
+  <script src="js/kits.js?v=5.9"></script>
+  <script src="js/tournament.js?v=5.9"></script>
+  <script src="js/network.js?v=5.9"></script>
+  <script src="js/main.js?v=5.9"></script>
 </body>
 </html>

@@ -34,6 +34,16 @@ function getLocalIpAddresses() {
   return ips;
 }
 
+function sanitizeDisplayName(raw, fallback = 'Jugador', maxLen = 15) {
+  if (typeof raw !== 'string') return fallback;
+  const cleaned = raw
+    .replace(/[<>"'&\x00-\x1F\x7F]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+  return cleaned || fallback;
+}
+
 app.get('/api/info', (req, res) => {
   res.json({
     port: PORT,
@@ -41,8 +51,18 @@ app.get('/api/info', (req, res) => {
   });
 });
 
+app.get('/healthz', (req, res) => {
+  res.status(200).json({
+    status: 'ok',
+    rooms: rooms.size,
+    tournaments: tournamentManager.tournaments.size
+  });
+});
+
 // Estado de las salas en memoria
 const rooms = new Map();
+const tournamentDisconnectTimers = new Map();
+const TOURNAMENT_DISCONNECT_GRACE_MS = Number(process.env.TOURNAMENT_DISCONNECT_GRACE_MS) || 60000;
 
 function ensureDistinctRoomKits(room, { forceRefresh = false } = {}) {
   if (!room || !Array.isArray(room.players)) return;
@@ -100,9 +120,12 @@ function generateRoomId() {
   const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   const numbers = '23456789';
   let code = '';
-  for (let i = 0; i < 3; i++) code += letters.charAt(Math.floor(Math.random() * letters.length));
-  code += '-';
-  for (let i = 0; i < 3; i++) code += numbers.charAt(Math.floor(Math.random() * numbers.length));
+  do {
+    code = '';
+    for (let i = 0; i < 3; i++) code += letters.charAt(Math.floor(Math.random() * letters.length));
+    code += '-';
+    for (let i = 0; i < 3; i++) code += numbers.charAt(Math.floor(Math.random() * numbers.length));
+  } while (rooms.has(code));
   return code;
 }
 
@@ -128,6 +151,8 @@ function createNewGameRoom(roomId, penaltiesPerPlayer = 5) {
     lastWinnerRole: null,
     turnDeadline: null,
     turnTimer: null,
+    botTimer: null,
+    lastActivityAt: Date.now(),
     history: {
       P1: [],
       P2: []
@@ -143,6 +168,43 @@ function clearTurnTimer(room) {
     clearTimeout(room.turnTimer);
     room.turnTimer = null;
   }
+  if (room && room.botTimer) {
+    clearTimeout(room.botTimer);
+    room.botTimer = null;
+  }
+}
+
+function clearTournamentDisconnectTimer(tournamentId, clientId) {
+  if (!tournamentId || !clientId) return;
+  const key = `${tournamentId}:${clientId}`;
+  const timer = tournamentDisconnectTimers.get(key);
+  if (timer) {
+    clearTimeout(timer);
+    tournamentDisconnectTimers.delete(key);
+  }
+}
+
+function pruneInactiveRooms(now = Date.now(), {
+  idleTtlMs = 30 * 60 * 1000,
+  gameOverTtlMs = 20 * 60 * 1000,
+  tournamentFinishedTtlMs = 10 * 60 * 1000
+} = {}) {
+  let pruned = 0;
+  for (const [roomId, room] of rooms) {
+    const lastActive = room.lastActivityAt || 0;
+    const age = now - lastActive;
+    const hasConnectedHuman = Array.isArray(room.players) && room.players.some(p => p.connected && !p.isBot);
+    const shouldPrune =
+      (room.tournamentContext && room.state === 'game_over' && age > tournamentFinishedTtlMs) ||
+      (room.state === 'game_over' && age > gameOverTtlMs) ||
+      (!hasConnectedHuman && age > idleTtlMs);
+    if (shouldPrune) {
+      clearTurnTimer(room);
+      rooms.delete(roomId);
+      pruned++;
+    }
+  }
+  return pruned;
 }
 
 function scheduleTurnTimer(room) {
@@ -211,6 +273,7 @@ io.on('connection', (socket) => {
   // --- PARTIDAS RÁPIDAS / 1v1 ---
   socket.on('join_room', ({ roomId, playerName, penaltiesPerPlayer, clientId, isAutoReconnect }) => {
     const cleanRoomId = (roomId || generateRoomId()).trim().toUpperCase();
+    const safePlayerName = sanitizeDisplayName(playerName, '', 15);
 
     // Si el socket estaba en otra sala distinta anteriormente, limpiarlo de esa sala
     if (currentRoomId && currentRoomId !== cleanRoomId) {
@@ -219,6 +282,7 @@ io.on('connection', (socket) => {
       if (prevRoom) {
         const prevP = prevRoom.players.find(pl => pl.id === socket.id);
         if (prevP) prevP.connected = false;
+        prevRoom.lastActivityAt = Date.now();
       }
     }
 
@@ -229,6 +293,7 @@ io.on('connection', (socket) => {
       room = createNewGameRoom(cleanRoomId, penaltiesPerPlayer !== undefined ? penaltiesPerPlayer : 5);
       rooms.set(cleanRoomId, room);
     }
+    room.lastActivityAt = Date.now();
 
     // Si todos los jugadores de una sala anterior estaban desconectados y no es una autoreconexión de quien acaba de crearla,
     // o si alguien entra explícitamente por enlace a una sala cuyo partido ya había terminado
@@ -252,24 +317,24 @@ io.on('connection', (socket) => {
       isReconnectingSamePlayer = true;
       existingP1.id = socket.id;
       if (clientId) existingP1.clientId = clientId;
-      if (playerName && playerName.trim()) existingP1.name = playerName.trim();
+      if (safePlayerName) existingP1.name = safePlayerName;
       existingP1.connected = true;
     } else if (existingP2 && ((clientId && existingP2.clientId === clientId) || existingP2.id === socket.id)) {
       playerRole = 'P2';
       isReconnectingSamePlayer = true;
       existingP2.id = socket.id;
       if (clientId) existingP2.clientId = clientId;
-      if (playerName && playerName.trim()) existingP2.name = playerName.trim();
+      if (safePlayerName) existingP2.name = safePlayerName;
       existingP2.connected = true;
     } else if (!existingP1) {
       // 2. No hay P1 todavía -> asignar P1
       playerRole = 'P1';
-      const name = (playerName && playerName.trim()) || 'Jugador 1';
+      const name = safePlayerName || 'Jugador 1';
       room.players.push({ id: socket.id, clientId: clientId || socket.id, role: 'P1', name, connected: true, isBot: false, kitKey: null });
     } else if (!existingP2) {
       // 3. Ya existe P1 (incluso si P1 está temporalmente en segundo plano enviando el enlace por WhatsApp) -> asignar P2 al invitado
       playerRole = 'P2';
-      const name = (playerName && playerName.trim()) || 'Jugador 2';
+      const name = safePlayerName || 'Jugador 2';
       room.players.push({ id: socket.id, clientId: clientId || socket.id, role: 'P2', name, connected: true, isBot: false, kitKey: null });
     } else if (!existingP1.connected) {
       // 4. Ambos existían pero P1 se desconectó y entra un jugador nuevo
@@ -277,7 +342,7 @@ io.on('connection', (socket) => {
       isReplacedPlayer = true;
       existingP1.id = socket.id;
       existingP1.clientId = clientId || socket.id;
-      existingP1.name = (playerName && playerName.trim()) || 'Jugador 1';
+      existingP1.name = safePlayerName || 'Jugador 1';
       existingP1.kitKey = null;
       existingP1.connected = true;
     } else if (!existingP2.connected) {
@@ -286,13 +351,13 @@ io.on('connection', (socket) => {
       isReplacedPlayer = true;
       existingP2.id = socket.id;
       existingP2.clientId = clientId || socket.id;
-      existingP2.name = (playerName && playerName.trim()) || 'Jugador 2';
+      existingP2.name = safePlayerName || 'Jugador 2';
       existingP2.kitKey = null;
       existingP2.connected = true;
     } else {
       // 6. Modo "Rey de la Pista": ambos puestos están ocupados -> entra como retador en cola y espectador en directo
       playerRole = 'spectator';
-      const challengerName = (playerName && playerName.trim()) || `Retador ${room.challengerQueue.length + 1}`;
+      const challengerName = safePlayerName || `Retador ${room.challengerQueue.length + 1}`;
       const existingChallenger = room.challengerQueue.find(c => (clientId && c.clientId === clientId) || c.id === socket.id);
       if (existingChallenger) {
         existingChallenger.id = socket.id;
@@ -355,7 +420,7 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('submit_choice', ({ row, col }) => {
+  socket.on('submit_choice', ({ row, col } = {}) => {
     if (!currentRoomId) return;
     const room = rooms.get(currentRoomId);
     if (!room || room.state !== 'playing') return;
@@ -364,8 +429,10 @@ io.on('connection', (socket) => {
     const activeRole = activePlayer ? activePlayer.role : playerRole;
     if (!activeRole || activeRole === 'spectator') return;
 
-    if (row < 0 || row > 1 || col < 0 || col > 2) return;
+    if (!Number.isInteger(row) || !Number.isInteger(col) || row < 0 || row > 1 || col < 0 || col > 2) return;
+    if (room.choices[activeRole] !== null) return;
 
+    room.lastActivityAt = Date.now();
     room.choices[activeRole] = { row, col };
 
     io.to(currentRoomId).emit('choice_confirmed', {
@@ -376,8 +443,14 @@ io.on('connection', (socket) => {
     // Si el oponente es un BOT en un partido de torneo, responder automáticamente
     const botOpponent = room.players.find(p => p.isBot);
     if (botOpponent && room.choices[botOpponent.role] === null) {
-      setTimeout(() => {
-        if (room.state !== 'playing') return;
+      if (room.botTimer) {
+        clearTimeout(room.botTimer);
+        room.botTimer = null;
+      }
+      const expectedTurnIndex = room.turnIndex;
+      room.botTimer = setTimeout(() => {
+        room.botTimer = null;
+        if (room.state !== 'playing' || room.turnIndex !== expectedTurnIndex || room.choices[botOpponent.role] !== null) return;
         const botRoles = getTurnRoles(room.turnIndex);
         const botTurnType = (botRoles.shooterRole === botOpponent.role) ? 'shooter' : 'keeper';
         room.choices[botOpponent.role] = getBotChoice(botTurnType);
@@ -399,7 +472,7 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('send_emote', ({ emoji, text }) => {
+  socket.on('send_emote', ({ emoji, text } = {}) => {
     if (!currentRoomId) return;
     const room = rooms.get(currentRoomId);
     if (!room) return;
@@ -411,9 +484,9 @@ io.on('connection', (socket) => {
 
     io.to(currentRoomId).emit('emote_received', {
       role: senderRole || 'spectator',
-      playerName: senderName,
-      emoji: String(emoji || '⚽').slice(0, 8),
-      text: String(text || '').slice(0, 48)
+      playerName: sanitizeDisplayName(senderName, 'Aficionado', 15),
+      emoji: sanitizeDisplayName(String(emoji || '⚽'), '⚽', 8),
+      text: sanitizeDisplayName(String(text || ''), '', 48)
     });
   });
 
@@ -426,13 +499,19 @@ io.on('connection', (socket) => {
     const activeRole = activePlayer ? activePlayer.role : playerRole;
     if (!activeRole || activeRole === 'spectator') return;
 
+    room.lastActivityAt = Date.now();
+
     // Filtrar retadores conectados en la cola de "Rey de la Pista"
     room.challengerQueue = (room.challengerQueue || []).filter(c => c.connected !== false);
 
     if (room.challengerQueue.length > 0 && !room.tournamentContext) {
-      // MODO REY DE LA PISTA: El ganador defiende el trono y entra el primer retador de la cola
-      const nextChallenger = room.challengerQueue.shift();
+      // MODO REY DE LA PISTA: Solo el Rey (ganador) puede aceptar el relevo mientras siga conectado
       const winnerRole = room.lastWinnerRole || 'P1';
+      const winnerPlayer = room.players.find(p => p.role === winnerRole);
+      const canSwap = (activeRole === winnerRole) || (!winnerPlayer || !winnerPlayer.connected);
+      if (!canSwap) return;
+
+      const nextChallenger = room.challengerQueue.shift();
       const loserRole = (winnerRole === 'P1') ? 'P2' : 'P1';
       const loserIdx = room.players.findIndex(p => p.role === loserRole);
 
@@ -486,13 +565,13 @@ io.on('connection', (socket) => {
   });
 
   // --- GESTIÓN DE TORNEOS ELIMINATORIOS ---
-  socket.on('create_tournament', ({ size, name, playerName, penaltiesPerPlayer, clientId }) => {
+  socket.on('create_tournament', ({ size, name, playerName, penaltiesPerPlayer, clientId } = {}) => {
     const tournament = tournamentManager.createTournament({
       hostSocketId: socket.id,
-      hostName: playerName,
+      hostName: sanitizeDisplayName(playerName, 'Anfitrión', 15),
       clientId,
       size,
-      name,
+      name: sanitizeDisplayName(name, 'Copa Penaltazo', 22),
       penaltiesPerPlayer
     });
 
@@ -507,18 +586,25 @@ io.on('connection', (socket) => {
     });
   });
 
-  socket.on('join_tournament', ({ tournamentId, playerName, clientId }) => {
+  socket.on('join_tournament', ({ tournamentId, playerName, clientId } = {}) => {
     const cleanId = (tournamentId || '').trim().toUpperCase();
+    const safePlayerName = sanitizeDisplayName(playerName, '', 15);
     const result = tournamentManager.joinTournament({
       tournamentId: cleanId,
       socketId: socket.id,
-      playerName,
+      playerName: safePlayerName,
       clientId
     });
 
     if (!result.success) {
       socket.emit('tournament_error', { message: result.error });
       return;
+    }
+
+    clearTournamentDisconnectTimer(cleanId, clientId || socket.id);
+    const joinedParticipant = result.tournament.participants.find(p => p.socketId === socket.id);
+    if (joinedParticipant && joinedParticipant.clientId) {
+      clearTournamentDisconnectTimer(cleanId, joinedParticipant.clientId);
     }
 
     currentTournamentId = cleanId;
@@ -537,7 +623,7 @@ io.on('connection', (socket) => {
     io.to(cleanId).emit('tournament_updated', tournamentManager.sanitizeTournament(result.tournament));
   });
 
-  socket.on('leave_tournament', ({ tournamentId, clientId }) => {
+  socket.on('leave_tournament', ({ tournamentId, clientId } = {}) => {
     const cleanId = (tournamentId || '').trim().toUpperCase();
     const result = tournamentManager.leaveTournament({
       tournamentId: cleanId,
@@ -556,7 +642,7 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('start_tournament', ({ tournamentId, clientId }) => {
+  socket.on('start_tournament', ({ tournamentId, clientId } = {}) => {
     const tournament = tournamentManager.getTournament(tournamentId);
     if (!tournament) return;
 
@@ -576,7 +662,7 @@ io.on('connection', (socket) => {
     runBotMatchesSimulation(startedTournament);
   });
 
-  socket.on('enter_tournament_match', ({ tournamentId, roundIndex, matchIndex, clientId, playerName }) => {
+  socket.on('enter_tournament_match', ({ tournamentId, roundIndex, matchIndex, clientId, playerName } = {}) => {
     const tournament = tournamentManager.getTournament(tournamentId);
     if (!tournament || tournament.status !== 'in_progress') return;
 
@@ -584,6 +670,9 @@ io.on('connection', (socket) => {
     if (!round) return;
     const match = round.matches[matchIndex];
     if (!match || match.status === 'finished') return;
+
+    const safePlayerName = sanitizeDisplayName(playerName, '', 15);
+    clearTournamentDisconnectTimer(tournamentId, clientId || socket.id);
 
     const matchRoomId = `${tournamentId}_r${roundIndex}_m${matchIndex}`;
     let room = rooms.get(matchRoomId);
@@ -599,6 +688,7 @@ io.on('connection', (socket) => {
       if (prevRoom && prevRoom.state !== 'game_over') {
         const prevP = prevRoom.players.find(pl => pl.id === socket.id);
         if (prevP) prevP.connected = false;
+        prevRoom.lastActivityAt = Date.now();
       }
     }
 
@@ -616,29 +706,26 @@ io.on('connection', (socket) => {
       };
       rooms.set(matchRoomId, room);
     }
+    room.lastActivityAt = Date.now();
 
-    // Configurar rol asignado utilizando clientId unívoco primero, socket.id, o nombre de participante
+    // Configurar rol asignado estrictamente por clientId, socket.id o nombre (sin fallback que permita suplantar plazas)
     let myRoleAssigned = 'spectator';
     const isP1 = match.p1 && !match.p1.isBot && (
       (clientId && match.p1.clientId && match.p1.clientId === clientId) ||
       match.p1.id === socket.id ||
       match.p1.socketId === socket.id ||
-      (playerName && match.p1.name && match.p1.name.toLowerCase() === playerName.trim().toLowerCase())
+      (safePlayerName && match.p1.name && match.p1.name.toLowerCase() === safePlayerName.toLowerCase())
     );
     const isP2 = match.p2 && !match.p2.isBot && (
       (clientId && match.p2.clientId && match.p2.clientId === clientId) ||
       match.p2.id === socket.id ||
       match.p2.socketId === socket.id ||
-      (playerName && match.p2.name && match.p2.name.toLowerCase() === playerName.trim().toLowerCase())
+      (safePlayerName && match.p2.name && match.p2.name.toLowerCase() === safePlayerName.toLowerCase())
     );
 
     if (isP1) {
       myRoleAssigned = 'P1';
     } else if (isP2) {
-      myRoleAssigned = 'P2';
-    } else if (match.p1 && !match.p1.isBot && match.p2 && match.p2.isBot) {
-      myRoleAssigned = 'P1';
-    } else if (match.p2 && !match.p2.isBot && match.p1 && match.p1.isBot) {
       myRoleAssigned = 'P2';
     }
     playerRole = myRoleAssigned;
@@ -674,13 +761,16 @@ io.on('connection', (socket) => {
     // Registrar o re-sincronizar al jugador humano en la sala con su rol real
     if (myRoleAssigned === 'P1' || myRoleAssigned === 'P2') {
       const humanData = myRoleAssigned === 'P1' ? match.p1 : match.p2;
+      if (humanData && humanData.clientId) {
+        clearTournamentDisconnectTimer(tournamentId, humanData.clientId);
+      }
       const existingHuman = room.players.find(p => p.role === myRoleAssigned);
       if (!existingHuman) {
         room.players.push({
           id: socket.id,
           clientId: clientId || socket.id,
           role: myRoleAssigned,
-          name: humanData ? humanData.name : (playerName || 'Jugador'),
+          name: humanData ? humanData.name : (safePlayerName || 'Jugador'),
           connected: true,
           isBot: false,
           kitKey: (humanData && humanData.kitKey) || null
@@ -754,6 +844,7 @@ io.on('connection', (socket) => {
     if (currentRoomId) {
       const room = rooms.get(currentRoomId);
       if (room) {
+        room.lastActivityAt = Date.now();
         const p = room.players.find(pl => pl.id === socket.id);
         if (p) {
           p.connected = false;
@@ -779,11 +870,100 @@ io.on('connection', (socket) => {
     }
 
     if (currentTournamentId) {
+      const tId = currentTournamentId;
       const disc = tournamentManager.handleDisconnect(socket.id);
       if (disc) {
-        const t = tournamentManager.getTournament(currentTournamentId);
+        const t = tournamentManager.getTournament(tId);
         if (t) {
-          io.to(currentTournamentId).emit('tournament_updated', tournamentManager.sanitizeTournament(t));
+          io.to(tId).emit('tournament_updated', tournamentManager.sanitizeTournament(t));
+
+          if (t.status === 'in_progress' && disc.participant && !disc.participant.isBot) {
+            const pClientId = disc.participant.clientId || disc.participant.id;
+            const originalName = disc.participant.name;
+            const timerKey = `${tId}:${pClientId}`;
+            clearTournamentDisconnectTimer(tId, pClientId);
+
+            const graceTimer = setTimeout(() => {
+              tournamentDisconnectTimers.delete(timerKey);
+              const currentTourney = tournamentManager.getTournament(tId);
+              if (!currentTourney || currentTourney.status !== 'in_progress') return;
+
+              const converted = tournamentManager.convertDisconnectedToBot(tId, pClientId);
+              if (!converted) return;
+
+              // Actualizar salas activas del torneo donde participaba el jugador desconectado
+              for (const [, r] of rooms) {
+                if (!r.tournamentContext || r.tournamentContext.tournamentId !== tId) continue;
+                if (r.state === 'game_over') continue;
+
+                const matchPlayer = r.players.find(pl =>
+                  (pl.clientId && pl.clientId === pClientId) || pl.id === converted.participant.id
+                );
+                if (matchPlayer) {
+                  matchPlayer.isBot = true;
+                  matchPlayer.connected = true;
+                  matchPlayer.name = converted.participant.name;
+                  if (r.tournamentContext.p1Data && (r.tournamentContext.p1Data.clientId === pClientId || r.tournamentContext.p1Data.id === converted.participant.id)) {
+                    r.tournamentContext.p1Data = converted.participant;
+                  }
+                  if (r.tournamentContext.p2Data && (r.tournamentContext.p2Data.clientId === pClientId || r.tournamentContext.p2Data.id === converted.participant.id)) {
+                    r.tournamentContext.p2Data = converted.participant;
+                  }
+
+                  const otherRole = matchPlayer.role === 'P1' ? 'P2' : 'P1';
+                  if (r.state === 'waiting' && r.players.some(pl => pl.role === otherRole)) {
+                    const rnd = currentTourney.bracket[r.tournamentContext.roundIndex];
+                    const mt = rnd ? rnd.matches[r.tournamentContext.matchIndex] : null;
+                    if (mt && mt.status !== 'finished') {
+                      mt.status = 'playing';
+                      mt.score = { p1: 0, p2: 0 };
+                    }
+                    startNewGame(r);
+                  } else if (r.state === 'playing' && r.choices[matchPlayer.role] === null && r.choices[otherRole] !== null) {
+                    const botRoles = getTurnRoles(r.turnIndex);
+                    const botType = (botRoles.shooterRole === matchPlayer.role) ? 'shooter' : 'keeper';
+                    r.choices[matchPlayer.role] = getBotChoice(botType);
+                    io.to(r.id).emit('choice_confirmed', { roomId: r.id, role: matchPlayer.role });
+                    if (r.choices.P1 !== null && r.choices.P2 !== null) {
+                      resolveTurn(r);
+                    }
+                  }
+                } else {
+                  // Si el jugador aún no había entrado a la sala de su cruce y el rival está esperando
+                  const isSlotP1 = r.tournamentContext.p1Data && (r.tournamentContext.p1Data.clientId === pClientId || r.tournamentContext.p1Data.id === converted.participant.id);
+                  const isSlotP2 = r.tournamentContext.p2Data && (r.tournamentContext.p2Data.clientId === pClientId || r.tournamentContext.p2Data.id === converted.participant.id);
+                  if (isSlotP1 || isSlotP2) {
+                    const slotRole = isSlotP1 ? 'P1' : 'P2';
+                    r.players.push({
+                      id: converted.participant.id,
+                      clientId: converted.participant.clientId || converted.participant.id,
+                      role: slotRole,
+                      name: converted.participant.name,
+                      connected: true,
+                      isBot: true,
+                      kitKey: converted.participant.kitKey || null
+                    });
+                    if (isSlotP1) r.tournamentContext.p1Data = converted.participant;
+                    if (isSlotP2) r.tournamentContext.p2Data = converted.participant;
+                    if (r.state === 'waiting' && r.players.some(pl => pl.role === 'P1') && r.players.some(pl => pl.role === 'P2')) {
+                      startNewGame(r);
+                    }
+                  }
+                }
+              }
+
+              io.to(tId).emit('tournament_notice', {
+                message: `🤖 ${originalName} se desconectó: la IA toma su relevo para continuar el torneo.`
+              });
+              io.to(tId).emit('tournament_updated', tournamentManager.sanitizeTournament(converted.tournament));
+              runBotMatchesSimulation(converted.tournament);
+            }, TOURNAMENT_DISCONNECT_GRACE_MS);
+
+            if (typeof graceTimer.unref === 'function') {
+              graceTimer.unref();
+            }
+            tournamentDisconnectTimers.set(timerKey, graceTimer);
+          }
         }
       }
     }
@@ -792,6 +972,7 @@ io.on('connection', (socket) => {
 
 function startNewGame(room) {
   room.state = 'playing';
+  room.lastActivityAt = Date.now();
   room.turnIndex = 0;
   room.isSuddenDeath = (room.penaltiesPerPlayer === 0);
   room.suddenDeathRound = (room.penaltiesPerPlayer === 0) ? 1 : 0;
@@ -821,6 +1002,7 @@ function startNewGame(room) {
 function resolveTurn(room) {
   clearTurnTimer(room);
   room.state = 'resolving';
+  room.lastActivityAt = Date.now();
 
   const { shooterRole, keeperRole } = getTurnRoles(room.turnIndex);
   const shooterChoice = room.choices[shooterRole];
@@ -1082,16 +1264,17 @@ function sanitizeRoomForClient(room) {
 
 // Simula progresivamente partidos entre dos bots en tiempo real con marcadores penalti a penalti
 function runBotMatchesSimulation(tournament) {
-  if (!tournament || tournament.status !== 'in_progress') return;
+  if (!tournament || tournament.status !== 'in_progress' || !Array.isArray(tournament.bracket)) return;
 
-  const currentRound = tournament.bracket[tournament.currentRoundIndex];
-  if (!currentRound) return;
-
-  currentRound.matches.forEach((match, idx) => {
-    if (match.status === 'ready' && match.p1 && match.p2 && match.p1.isBot && match.p2.isBot) {
-      simulateBotVsBotMatchLive(tournament, match, idx);
-    }
-  });
+  for (let r = tournament.currentRoundIndex || 0; r < tournament.bracket.length; r++) {
+    const round = tournament.bracket[r];
+    if (!round || !Array.isArray(round.matches)) continue;
+    round.matches.forEach((match, idx) => {
+      if (match.status === 'ready' && match.p1 && match.p2 && match.p1.isBot && match.p2.isBot) {
+        simulateBotVsBotMatchLive(tournament, match, idx);
+      }
+    });
+  }
 }
 
 function simulateBotVsBotMatchLive(tournament, match, idx) {
@@ -1206,15 +1389,38 @@ function simulateBotVsBotMatchLive(tournament, match, idx) {
   setTimeout(nextShot, initialDelay);
 }
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`===============================================`);
-  console.log(`⚽ ¡PENALTAZO! - TANDA DE PENALTIS A CIEGAS 🧤`);
-  console.log(`Servidor activo en puerto ${PORT}`);
-  console.log(`Acceso local: http://localhost:${PORT}`);
-  const ips = getLocalIpAddresses();
-  if (ips.length > 0) {
-    console.log(`Acceso en red local (móviles/otros PCs):`);
-    ips.forEach(ip => console.log(`   http://${ip}:${PORT}`));
-  }
-  console.log(`===============================================`);
-});
+const cleanupInterval = setInterval(() => {
+  pruneInactiveRooms();
+  tournamentManager.pruneInactiveTournaments();
+}, 5 * 60 * 1000);
+if (typeof cleanupInterval.unref === 'function') {
+  cleanupInterval.unref();
+}
+
+if (require.main === module) {
+  server.listen(PORT, '0.0.0.0', () => {
+    console.log(`===============================================`);
+    console.log(`⚽ ¡PENALTAZO! - TANDA DE PENALTIS A CIEGAS 🧤`);
+    console.log(`Servidor activo en puerto ${PORT}`);
+    console.log(`Acceso local: http://localhost:${PORT}`);
+    const ips = getLocalIpAddresses();
+    if (ips.length > 0) {
+      console.log(`Acceso en red local (móviles/otros PCs):`);
+      ips.forEach(ip => console.log(`   http://${ip}:${PORT}`));
+    }
+    console.log(`===============================================`);
+  });
+}
+
+module.exports = {
+  app,
+  server,
+  io,
+  rooms,
+  tournamentManager,
+  sanitizeDisplayName,
+  createNewGameRoom,
+  resolveTurn,
+  pruneInactiveRooms,
+  clearTurnTimer
+};

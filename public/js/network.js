@@ -310,6 +310,22 @@ class NetworkManager {
     }
   }
 
+  leaveTournamentMatch() {
+    if (this.socket && this.activeTournamentMatch) {
+      const { tournamentId, roundIndex, matchIndex } = this.activeTournamentMatch;
+      this.socket.emit('leave_tournament_match', {
+        tournamentId,
+        roundIndex,
+        matchIndex,
+        clientId: this.clientId
+      });
+    }
+    this.activeTournamentMatch = null;
+    if (this.roomId && String(this.roomId).includes('_r')) {
+      this.roomId = null;
+    }
+  }
+
   _pickLocalKitPair() {
     if (typeof window !== 'undefined' && window.PENALTAZO_KITS) {
       return window.PENALTAZO_KITS.pickRandomKitPair();

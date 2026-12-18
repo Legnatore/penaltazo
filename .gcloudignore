@@ -11,3 +11,4 @@ node_modules/.cache/
 .cache/
 .DS_Store
 *.log
+AGENTS.md

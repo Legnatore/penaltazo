@@ -159,17 +159,17 @@ function scheduleTurnTimer(room) {
       const p1Type = shooterRole === 'P1' ? 'shooter' : 'keeper';
       room.choices.P1 = getBotChoice(p1Type);
       timedOutRoles.push('P1');
-      io.to(room.id).emit('choice_confirmed', { role: 'P1', autoTimeout: true });
+      io.to(room.id).emit('choice_confirmed', { roomId: room.id, role: 'P1', autoTimeout: true });
     }
     if (room.choices.P2 === null) {
       const p2Type = shooterRole === 'P2' ? 'shooter' : 'keeper';
       room.choices.P2 = getBotChoice(p2Type);
       timedOutRoles.push('P2');
-      io.to(room.id).emit('choice_confirmed', { role: 'P2', autoTimeout: true });
+      io.to(room.id).emit('choice_confirmed', { roomId: room.id, role: 'P2', autoTimeout: true });
     }
 
     if (timedOutRoles.length > 0) {
-      io.to(room.id).emit('turn_timeout_auto', { timedOutRoles });
+      io.to(room.id).emit('turn_timeout_auto', { roomId: room.id, timedOutRoles });
     }
 
     if (room.choices.P1 !== null && room.choices.P2 !== null) {
@@ -329,6 +329,7 @@ io.on('connection', (socket) => {
         // Sincronizar pantalla para el jugador reconectado o el nuevo retador en cola ("Rey de la Pista")
         const { shooterRole, keeperRole } = getTurnRoles(room.turnIndex);
         socket.emit('game_started', {
+          roomId: room.id,
           turnIndex: room.turnIndex,
           shooterRole,
           keeperRole,
@@ -339,10 +340,10 @@ io.on('connection', (socket) => {
           roomState: sanitizeRoomForClient(room)
         });
         if (room.choices.P1 !== null) {
-          socket.emit('choice_confirmed', { role: 'P1' });
+          socket.emit('choice_confirmed', { roomId: room.id, role: 'P1' });
         }
         if (room.choices.P2 !== null) {
-          socket.emit('choice_confirmed', { role: 'P2' });
+          socket.emit('choice_confirmed', { roomId: room.id, role: 'P2' });
         }
       } else if (isReconnectingSamePlayer && room.state === 'game_over') {
         if (room.rematchVotes.size > 0) {
@@ -368,6 +369,7 @@ io.on('connection', (socket) => {
     room.choices[activeRole] = { row, col };
 
     io.to(currentRoomId).emit('choice_confirmed', {
+      roomId: room.id,
       role: activeRole
     });
 
@@ -380,7 +382,8 @@ io.on('connection', (socket) => {
         const botTurnType = (botRoles.shooterRole === botOpponent.role) ? 'shooter' : 'keeper';
         room.choices[botOpponent.role] = getBotChoice(botTurnType);
 
-        io.to(currentRoomId).emit('choice_confirmed', {
+        io.to(room.id).emit('choice_confirmed', {
+          roomId: room.id,
           role: botOpponent.role
         });
 
@@ -583,9 +586,24 @@ io.on('connection', (socket) => {
     if (!match || match.status === 'finished') return;
 
     const matchRoomId = `${tournamentId}_r${roundIndex}_m${matchIndex}`;
+    let room = rooms.get(matchRoomId);
+    if (room && room.state === 'game_over') {
+      return;
+    }
+
+    // Salir de la sala anterior antes de entrar en la nueva eliminatoria para no recibir eventos antiguos
+    if (currentRoomId && currentRoomId !== matchRoomId) {
+      const prevRoomId = currentRoomId;
+      socket.leave(prevRoomId);
+      const prevRoom = rooms.get(prevRoomId);
+      if (prevRoom && prevRoom.state !== 'game_over') {
+        const prevP = prevRoom.players.find(pl => pl.id === socket.id);
+        if (prevP) prevP.connected = false;
+      }
+    }
+
     currentRoomId = matchRoomId;
 
-    let room = rooms.get(matchRoomId);
     if (!room) {
       room = createNewGameRoom(matchRoomId, tournament.penaltiesPerPlayer !== undefined ? tournament.penaltiesPerPlayer : 5);
       room.tournamentContext = {
@@ -700,6 +718,7 @@ io.on('connection', (socket) => {
       // Sincronizar inmediatamente para el jugador reconectado en medio del partido
       const { shooterRole, keeperRole } = getTurnRoles(room.turnIndex);
       socket.emit('game_started', {
+        roomId: room.id,
         turnIndex: room.turnIndex,
         shooterRole,
         keeperRole,
@@ -710,10 +729,23 @@ io.on('connection', (socket) => {
         roomState: sanitizeRoomForClient(room)
       });
       if (room.choices.P1 !== null) {
-        socket.emit('choice_confirmed', { role: 'P1' });
+        socket.emit('choice_confirmed', { roomId: room.id, role: 'P1' });
       }
       if (room.choices.P2 !== null) {
-        socket.emit('choice_confirmed', { role: 'P2' });
+        socket.emit('choice_confirmed', { roomId: room.id, role: 'P2' });
+      }
+    }
+  });
+
+  socket.on('leave_tournament_match', ({ tournamentId, roundIndex, matchIndex } = {}) => {
+    const targetRoomId = (tournamentId && roundIndex !== undefined && matchIndex !== undefined)
+      ? `${tournamentId}_r${roundIndex}_m${matchIndex}`
+      : currentRoomId;
+    if (targetRoomId && String(targetRoomId).includes('_r')) {
+      socket.leave(targetRoomId);
+      if (currentRoomId === targetRoomId) {
+        currentRoomId = null;
+        playerRole = null;
       }
     }
   });
@@ -726,6 +758,7 @@ io.on('connection', (socket) => {
         if (p) {
           p.connected = false;
           io.to(currentRoomId).emit('player_left', {
+            roomId: room.id,
             role: p.role,
             name: p.name,
             roomState: sanitizeRoomForClient(room)
@@ -773,6 +806,7 @@ function startNewGame(room) {
   const { shooterRole, keeperRole } = getTurnRoles(room.turnIndex);
 
   io.to(room.id).emit('game_started', {
+    roomId: room.id,
     turnIndex: room.turnIndex,
     shooterRole,
     keeperRole,
@@ -895,6 +929,7 @@ function resolveTurn(room) {
   const enteringSuddenDeath = !room.isSuddenDeath && nextIsSuddenDeath;
 
   io.to(room.id).emit('turn_resolved', {
+    roomId: room.id,
     turnIndex: room.turnIndex,
     shooterRole,
     keeperRole,
@@ -933,7 +968,7 @@ function resolveTurn(room) {
       const match = tournament.bracket[roundIndex].matches[matchIndex];
       match.score = { p1: room.scores.P1, p2: room.scores.P2 };
       // Solo emitimos tournament_updated de inmediato si el partido aún sigue en juego.
-      // Si termina el partido (gameOver), lo posponemos 2200ms para no spoilear la animación del último tiro.
+      // Si termina el partido (gameOver), lo posponemos 1850ms para no spoilear la animación del último tiro.
       if (!gameOver) {
         match.status = 'playing';
         io.to(tournamentId).emit('tournament_updated', tournamentManager.sanitizeTournament(tournament));
@@ -944,9 +979,10 @@ function resolveTurn(room) {
   if (gameOver) {
     room.state = 'game_over';
 
-    // Si este partido pertenece a un torneo, esperar a que termine la animación de resolución (2200ms)
+    // Si este partido pertenece a un torneo, esperar a que termine la animación de resolución (1850ms)
     // antes de registrar el resultado en el cuadro y emitir fin de partido / campeón, evitando que cualquier
-    // jugador o espectador reciba el mensaje antes de que el balón entre o sea atajado en pantalla.
+    // jugador o espectador reciba el mensaje antes de que el balón entre o sea atajado en pantalla,
+    // pero dejando el cuadro actualizado antes de que aparezca el modal de fin de partido (~1990ms).
     if (room.tournamentContext) {
       const { tournamentId, roundIndex, matchIndex, p1Data, p2Data } = room.tournamentContext;
       const winnerParticipant = (winner === 'P1') ? p1Data : p2Data;
@@ -980,7 +1016,7 @@ function resolveTurn(room) {
           // Si hay nuevos partidos bot vs bot listos para simular
           runBotMatchesSimulation(outcome.tournament);
         }
-      }, 2200);
+      }, 1850);
     }
   } else {
     setTimeout(() => {
@@ -989,6 +1025,7 @@ function resolveTurn(room) {
         scheduleTurnTimer(room);
         const nextRoles = getTurnRoles(room.turnIndex);
         io.to(room.id).emit('next_turn_ready', {
+          roomId: room.id,
           turnIndex: room.turnIndex,
           shooterRole: nextRoles.shooterRole,
           keeperRole: nextRoles.keeperRole,

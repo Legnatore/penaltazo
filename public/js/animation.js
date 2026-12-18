@@ -15,6 +15,12 @@ class PenaltyAnimator {
     this.impactOverlay = document.getElementById('impact-overlay');
     this.bannerOverlay = document.getElementById('banner-overlay');
     this.currentPerspective = 'shooter'; // 'shooter' | 'keeper'
+    this._runId = 0;
+  }
+
+  cancel() {
+    this._runId += 1;
+    this.resetPositions();
   }
 
   setPerspective(perspective = 'shooter') {
@@ -82,6 +88,20 @@ class PenaltyAnimator {
       this.goalkeeper.style.left = '50%';
       this.goalkeeper.style.top = '70%';
       this.goalkeeper.classList.remove('diving', 'jumping', 'crouching', 'diving-left', 'diving-right', 'diving-top', 'diving-bottom', 'saving', 'missed');
+      if (this.goalkeeper.parentElement) {
+        this.goalkeeper.parentElement.classList.remove('screen-shake-post');
+      }
+    }
+
+    if (this.goalGrid && Array.isArray(this.goalGrid.cells)) {
+      for (const row of this.goalGrid.cells) {
+        if (!Array.isArray(row)) continue;
+        for (const cell of row) {
+          if (cell && cell.classList) {
+            cell.classList.remove('net-deform', 'net-ripple', 'save-flash-cell');
+          }
+        }
+      }
     }
 
     if (this.impactOverlay) {
@@ -107,6 +127,7 @@ class PenaltyAnimator {
    * Duración total contenida entre 1.9 y 2.1 segundos para máxima agilidad de juego.
    */
   async playResolution({ shooterChoice, keeperChoice, isGoal, isOut, isPost, shooterName, keeperName, isMyShot, isMySave, onImpact, onComplete }) {
+    const runId = ++this._runId;
     this.resetPositions();
 
     // 0. Silbato inicial de preparación
@@ -127,6 +148,7 @@ class PenaltyAnimator {
 
     // FASE 1: Carrera del tirador (0 a ~290ms)
     await this.wait(150);
+    if (runId !== this._runId) return;
 
     const isKeeperPOV = (this.currentPerspective === 'keeper');
 
@@ -135,6 +157,7 @@ class PenaltyAnimator {
     }
 
     await this.wait(140);
+    if (runId !== this._runId) return;
 
     // Momento del impacto de la bota: audio reactivo de chut
     if (window.soundEngine) {
@@ -233,6 +256,7 @@ class PenaltyAnimator {
     }
 
     await this.wait(flightDuration - 20);
+    if (runId !== this._runId) return;
 
     // FASE 3: Impacto, Clímax y Feedback Háptico
     // Feedback háptico en móviles compatibles
@@ -414,6 +438,7 @@ class PenaltyAnimator {
 
     // Clímax y celebración: 950ms (mantiene la duración total de la secuencia en ~1.95 a 2.05 segundos)
     await this.wait(950);
+    if (runId !== this._runId) return;
 
     if (typeof onComplete === 'function') {
       onComplete();

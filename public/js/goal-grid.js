@@ -95,7 +95,7 @@ class GoalGrid {
     this.selectedCell = null;
     for (let r = 0; r < 2; r++) {
       for (let c = 0; c < 3; c++) {
-        this.cells[r][c].classList.remove('selected', 'as-shooter', 'as-keeper', 'revealed-ball', 'revealed-gloves', 'cell-goal', 'cell-saved');
+        this.cells[r][c].classList.remove('selected', 'as-shooter', 'as-keeper', 'revealed-ball', 'revealed-gloves', 'cell-goal', 'cell-saved', 'net-deform', 'net-ripple', 'save-flash-cell');
       }
     }
   }

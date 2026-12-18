@@ -13,6 +13,5 @@ node_modules/.cache/
 *.log
 Dockerfile
 .dockerignore
-render.yaml
 DESPLIEGUE_AWS.md
 compartir-internet.bat

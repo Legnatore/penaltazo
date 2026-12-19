@@ -121,6 +121,17 @@ class PenaltazoAudio {
     return this.muted;
   }
 
+  /**
+   * Restablece el silencio a valor por defecto sin volver a escribir en localStorage
+   */
+  resetMutePreference() {
+    this.muted = false;
+    try {
+      localStorage.removeItem('penaltazo_muted');
+    } catch (e) {}
+    return this.muted;
+  }
+
   stopTheme() {
     if (this.themeAudio) {
       try {
@@ -197,8 +208,9 @@ class PenaltazoAudio {
     const lfoGain = this.ctx.createGain();
     lfoGain.gain.setValueAtTime(110, now);
 
-    lfo.connect(osc1.frequency);
-    lfo.connect(osc2.frequency);
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc1.frequency);
+    lfoGain.connect(osc2.frequency);
 
     // Envolvente ADSR de silbato: ataque cortante y decaimiento limpio
     const dur = 0.32;
@@ -675,6 +687,36 @@ class PenaltazoAudio {
     } catch (e) {
       console.warn('Error al reproducir penaltazo.mp3:', e);
     }
+  }
+
+  /**
+   * Aviso sonoro breve cuando tu siguiente cruce de torneo está listo para jugar
+   */
+  playMatchReadyChime() {
+    if (this.muted) return;
+    this.init();
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const notes = [
+      { freq: 659.25, offset: 0, dur: 0.16 }, // Mi5
+      { freq: 880.00, offset: 0.14, dur: 0.22 } // La5
+    ];
+    notes.forEach(({ freq, offset, dur }) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      const startTime = now + offset;
+      osc.frequency.setValueAtTime(freq, startTime);
+      gain.gain.setValueAtTime(0.0001, startTime);
+      gain.gain.linearRampToValueAtTime(0.14, startTime + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(startTime);
+      osc.stop(startTime + dur + 0.02);
+      this.registerNode(osc);
+    });
   }
 
   // Alias retrocompatible

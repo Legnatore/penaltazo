@@ -15,6 +15,12 @@ class PenaltyAnimator {
     this.impactOverlay = document.getElementById('impact-overlay');
     this.bannerOverlay = document.getElementById('banner-overlay');
     this.currentPerspective = 'shooter'; // 'shooter' | 'keeper'
+    this._runId = 0;
+  }
+
+  cancel() {
+    this._runId += 1;
+    this.resetPositions();
   }
 
   setPerspective(perspective = 'shooter') {
@@ -34,6 +40,43 @@ class PenaltyAnimator {
   resetPovGloves() {
     if (!this.povGloves || this.currentPerspective !== 'keeper') return;
     this.povGloves.className = 'keeper-pov-gloves';
+  }
+
+  previewKeeperDive(row, col) {
+    if (!this.goalkeeper || !this.goalGrid) return;
+    const keeperCellEl = this.goalGrid.getCellElement(row, col);
+    if (!keeperCellEl) return;
+
+    const goalStructEl = this.goalkeeper.parentElement || this.arena;
+    if (!goalStructEl) return;
+    const goalStructRect = goalStructEl.getBoundingClientRect();
+    const keeperCellRect = keeperCellEl.getBoundingClientRect();
+    if (goalStructRect.width <= 0 || goalStructRect.height <= 0) return;
+
+    const targetKeeperX = ((keeperCellRect.left + keeperCellRect.width / 2 - goalStructRect.left) / goalStructRect.width) * 100;
+    const targetKeeperY = ((keeperCellRect.top + keeperCellRect.height / 2 - goalStructRect.top) / goalStructRect.height) * 100;
+
+    let diveAngle = 0;
+    this.goalkeeper.classList.remove('diving', 'jumping', 'crouching', 'saving');
+    if (col === 0) {
+      diveAngle = row === 0 ? -48 : -68;
+      this.goalkeeper.classList.add('diving');
+    } else if (col === 2) {
+      diveAngle = row === 0 ? 48 : 68;
+      this.goalkeeper.classList.add('diving');
+    } else if (row === 0 && col === 1) {
+      diveAngle = 0;
+      this.goalkeeper.classList.add('jumping');
+    } else {
+      diveAngle = 0;
+      this.goalkeeper.classList.add('crouching');
+    }
+
+    const kDur = 360;
+    this.goalkeeper.style.transition = `left ${kDur}ms cubic-bezier(0.22, 1, 0.36, 1), top ${kDur}ms cubic-bezier(0.22, 1, 0.36, 1), transform ${kDur}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+    this.goalkeeper.style.left = `${targetKeeperX}%`;
+    this.goalkeeper.style.top = `${targetKeeperY}%`;
+    this.goalkeeper.style.transform = `translate(-50%, -50%) scale(0.92) rotate(${diveAngle}deg)`;
   }
 
   resetPositions() {
@@ -82,6 +125,20 @@ class PenaltyAnimator {
       this.goalkeeper.style.left = '50%';
       this.goalkeeper.style.top = '70%';
       this.goalkeeper.classList.remove('diving', 'jumping', 'crouching', 'diving-left', 'diving-right', 'diving-top', 'diving-bottom', 'saving', 'missed');
+      if (this.goalkeeper.parentElement) {
+        this.goalkeeper.parentElement.classList.remove('screen-shake-post');
+      }
+    }
+
+    if (this.goalGrid && Array.isArray(this.goalGrid.cells)) {
+      for (const row of this.goalGrid.cells) {
+        if (!Array.isArray(row)) continue;
+        for (const cell of row) {
+          if (cell && cell.classList) {
+            cell.classList.remove('net-deform', 'net-ripple', 'save-flash-cell');
+          }
+        }
+      }
     }
 
     if (this.impactOverlay) {
@@ -107,6 +164,7 @@ class PenaltyAnimator {
    * Duración total contenida entre 1.9 y 2.1 segundos para máxima agilidad de juego.
    */
   async playResolution({ shooterChoice, keeperChoice, isGoal, isOut, isPost, shooterName, keeperName, isMyShot, isMySave, onImpact, onComplete }) {
+    const runId = ++this._runId;
     this.resetPositions();
 
     // 0. Silbato inicial de preparación
@@ -127,6 +185,7 @@ class PenaltyAnimator {
 
     // FASE 1: Carrera del tirador (0 a ~290ms)
     await this.wait(150);
+    if (runId !== this._runId) return;
 
     const isKeeperPOV = (this.currentPerspective === 'keeper');
 
@@ -135,6 +194,7 @@ class PenaltyAnimator {
     }
 
     await this.wait(140);
+    if (runId !== this._runId) return;
 
     // Momento del impacto de la bota: audio reactivo de chut
     if (window.soundEngine) {
@@ -233,6 +293,7 @@ class PenaltyAnimator {
     }
 
     await this.wait(flightDuration - 20);
+    if (runId !== this._runId) return;
 
     // FASE 3: Impacto, Clímax y Feedback Háptico
     // Feedback háptico en móviles compatibles
@@ -414,10 +475,20 @@ class PenaltyAnimator {
 
     // Clímax y celebración: 950ms (mantiene la duración total de la secuencia en ~1.95 a 2.05 segundos)
     await this.wait(950);
+    if (runId !== this._runId) return;
 
     if (typeof onComplete === 'function') {
       onComplete();
     }
+  }
+
+  escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   showCelebrationBanner(title, type, subtitle, isFavorable = true) {
@@ -430,8 +501,8 @@ class PenaltyAnimator {
     this.bannerOverlay.innerHTML = `
       <div class="banner-content">
         <div class="banner-icon">${type === 'goal' ? '⚽' : '🧤'}</div>
-        <div class="banner-title">${title}</div>
-        <div class="banner-sub">${subtitle}</div>
+        <div class="banner-title">${this.escapeHtml(title)}</div>
+        <div class="banner-sub">${this.escapeHtml(subtitle)}</div>
       </div>
     `;
   }

@@ -990,10 +990,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const themeSelect = document.getElementById('theme-select');
   const VALID_THEMES = ['pcfutbol', 'sensible', 'claro', 'oscuro', 'oficina'];
-  let savedTheme = localStorage.getItem('penaltazo_theme');
-  if (!VALID_THEMES.includes(savedTheme)) {
-    savedTheme = 'pcfutbol';
-    localStorage.setItem('penaltazo_theme', savedTheme);
+  const rawSavedTheme = localStorage.getItem('penaltazo_theme');
+  const savedTheme = VALID_THEMES.includes(rawSavedTheme) ? rawSavedTheme : 'pcfutbol';
+  if (rawSavedTheme && !VALID_THEMES.includes(rawSavedTheme)) {
+    localStorage.removeItem('penaltazo_theme');
   }
   document.body.setAttribute('data-theme', savedTheme);
   if (themeSelect) {
@@ -2905,20 +2905,90 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // --- MODAL LEGAL (PRIVACIDAD, COOKIES Y CONDICIONES PARA ADSENSE) ---
+  // --- MODAL LEGAL (AVISO LEGAL, PRIVACIDAD RGPD Y COOKIES / ALMACENAMIENTO LOCAL) ---
   const legalModal = document.getElementById('legal-modal');
+  const legalModalTitle = document.getElementById('legal-modal-title');
+  const legalModalContent = legalModal ? legalModal.querySelector('.legal-modal-content') : null;
+  const openLegalNoticeBtn = document.getElementById('open-legal-notice-btn');
   const openPrivacyBtn = document.getElementById('open-privacy-btn');
-  const openTermsBtn = document.getElementById('open-terms-btn');
+  const openCookiesBtn = document.getElementById('open-cookies-btn');
   const closeLegalModalBtn = document.getElementById('close-legal-modal-btn');
+  const clearLocalDataBtn = document.getElementById('clear-local-data-btn');
+  const legalTabBtns = legalModal ? legalModal.querySelectorAll('.legal-tab-btn') : [];
+  const legalTabPanels = legalModal ? legalModal.querySelectorAll('[data-legal-panel]') : [];
 
-  if (openPrivacyBtn && legalModal) {
-    openPrivacyBtn.addEventListener('click', () => {
-      legalModal.classList.remove('hidden');
+  const LEGAL_TAB_TITLES = {
+    aviso: '⚖️ Aviso Legal y Condiciones de Uso',
+    privacidad: '🔒 Política de Privacidad (RGPD)',
+    cookies: '🍪 Política de Cookies y Almacenamiento Local'
+  };
+
+  function selectLegalTab(tabName) {
+    const activeTab = Object.prototype.hasOwnProperty.call(LEGAL_TAB_TITLES, tabName) ? tabName : 'aviso';
+    legalTabBtns.forEach((btn) => {
+      const isSelected = btn.getAttribute('data-legal-tab') === activeTab;
+      btn.classList.toggle('active', isSelected);
+      btn.setAttribute('aria-selected', String(isSelected));
     });
+    legalTabPanels.forEach((panel) => {
+      const isVisible = panel.getAttribute('data-legal-panel') === activeTab;
+      panel.classList.toggle('hidden', !isVisible);
+    });
+    if (legalModalTitle) {
+      legalModalTitle.textContent = LEGAL_TAB_TITLES[activeTab];
+    }
+    if (legalModalContent) {
+      legalModalContent.scrollTop = 0;
+    }
   }
-  if (openTermsBtn && legalModal) {
-    openTermsBtn.addEventListener('click', () => {
-      legalModal.classList.remove('hidden');
+
+  function openLegalModal(tabName = 'aviso') {
+    if (!legalModal) return;
+    selectLegalTab(tabName);
+    legalModal.classList.remove('hidden');
+  }
+
+  if (openLegalNoticeBtn) {
+    openLegalNoticeBtn.addEventListener('click', () => openLegalModal('aviso'));
+  }
+  if (openPrivacyBtn) {
+    openPrivacyBtn.addEventListener('click', () => openLegalModal('privacidad'));
+  }
+  if (openCookiesBtn) {
+    openCookiesBtn.addEventListener('click', () => openLegalModal('cookies'));
+  }
+  legalTabBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectLegalTab(btn.getAttribute('data-legal-tab'));
+    });
+  });
+  if (clearLocalDataBtn) {
+    clearLocalDataBtn.addEventListener('click', () => {
+      try {
+        ['penaltazo_player_name', 'penaltazo_theme', 'penaltazo_muted', 'penaltazo_team_kit'].forEach((key) => {
+          localStorage.removeItem(key);
+        });
+      } catch (e) {}
+      try {
+        ['penaltazo_client_id', 'penaltazo_active_tournament'].forEach((key) => {
+          sessionStorage.removeItem(key);
+        });
+      } catch (e) {}
+      if (playerNameInput) {
+        playerNameInput.value = '';
+      }
+      document.body.setAttribute('data-theme', 'pcfutbol');
+      if (themeSelect) {
+        themeSelect.value = 'pcfutbol';
+      }
+      if (window.soundEngine && typeof window.soundEngine.resetMutePreference === 'function') {
+        window.soundEngine.resetMutePreference();
+      }
+      if (soundToggleBtn) {
+        soundToggleBtn.innerHTML = '🔊';
+        soundToggleBtn.setAttribute('title', 'Sonido activado');
+      }
+      showToast('🗑️ Tus datos locales guardados en este navegador han sido eliminados.');
     });
   }
   if (closeLegalModalBtn && legalModal) {

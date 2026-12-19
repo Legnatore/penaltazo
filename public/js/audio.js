@@ -121,6 +121,17 @@ class PenaltazoAudio {
     return this.muted;
   }
 
+  /**
+   * Restablece el silencio a valor por defecto sin volver a escribir en localStorage
+   */
+  resetMutePreference() {
+    this.muted = false;
+    try {
+      localStorage.removeItem('penaltazo_muted');
+    } catch (e) {}
+    return this.muted;
+  }
+
   stopTheme() {
     if (this.themeAudio) {
       try {

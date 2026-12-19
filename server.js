@@ -17,6 +17,16 @@ const io = new Server(server, {
 
 const PORT = process.env.PORT || 3000;
 
+// Cabeceras de privacidad y seguridad HTTP (RGPD Art. 32 / evitar fuga de query params en Referer)
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+});
+
 // Servir archivos estáticos
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -47,7 +57,7 @@ function sanitizeDisplayName(raw, fallback = 'Jugador', maxLen = 15) {
 app.get('/api/info', (req, res) => {
   res.json({
     port: PORT,
-    localIps: getLocalIpAddresses()
+    localIps: process.env.K_SERVICE ? [] : getLocalIpAddresses()
   });
 });
 

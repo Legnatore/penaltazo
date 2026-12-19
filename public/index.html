@@ -84,8 +84,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Montserrat:ital,wght@0,500;0,700;0,800;0,900;1,800&family=Press+Start+2P&family=Teko:wght@600;700&family=VT323&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=5.10">
-  <link rel="stylesheet" href="css/animations.css?v=5.10">
+  <link rel="stylesheet" href="css/style.css?v=5.11">
+  <link rel="stylesheet" href="css/animations.css?v=5.11">
 </head>
 <body data-ad-placeholders="hidden">
   <!-- Encabezado de la aplicación -->
@@ -127,7 +127,7 @@
             <div class="lobby-meta-row">
               <div class="input-group">
                 <label for="player-name-input">Tu Nombre o Apodo:</label>
-                <input type="text" id="player-name-input" placeholder="Escribe aquí tu nombre (ej. CR7, Dibu...)" maxlength="15" value="">
+                <input type="text" id="player-name-input" placeholder="Escribe aquí tu nombre (ej. El Muro, Pichichi...)" maxlength="15" value="">
               </div>
 
               <!-- Bloque exclusivo cuando entras mediante enlace de invitación (?room= o ?tournament=) -->
@@ -676,7 +676,7 @@
         <div class="tourney-form">
           <div class="input-group">
             <label for="tourney-name-input">Nombre del Torneo:</label>
-            <input type="text" id="tourney-name-input" placeholder="Ej. Champions de Amigos" maxlength="22" value="Copa Penaltazo">
+            <input type="text" id="tourney-name-input" placeholder="Ej. Copa de Amigos" maxlength="22" value="Copa Penaltazo">
           </div>
 
           <div class="input-group">
@@ -843,28 +843,161 @@
       </div>
     </div>
 
-    <!-- 9. MODAL DE INFORMACIÓN LEGAL, PRIVACIDAD Y COOKIES (REQUISITO ADSENSE) -->
+    <!-- 9. MODAL DE INFORMACIÓN LEGAL (AVISO LEGAL, PRIVACIDAD RGPD Y COOKIES / ALMACENAMIENTO LOCAL) -->
     <div id="legal-modal" class="modal-overlay hidden">
       <div class="modal-card legal-modal-card">
         <button type="button" id="close-legal-modal-top-btn" class="modal-win-close-btn" title="Cerrar ventana (Esc)" aria-label="Cerrar ventana">✕</button>
-        <h2 id="legal-modal-title" class="modal-title">🔒 Política de Privacidad, Cookies y Condiciones</h2>
+        <h2 id="legal-modal-title" class="modal-title">⚖️ Aviso Legal y Condiciones de Uso</h2>
+        <div class="legal-tabs" role="tablist" aria-label="Secciones de información legal">
+          <button type="button" class="legal-tab-btn active" role="tab" aria-selected="true" data-legal-tab="aviso">⚖️ Aviso Legal</button>
+          <button type="button" class="legal-tab-btn" role="tab" aria-selected="false" data-legal-tab="privacidad">🔒 Privacidad</button>
+          <button type="button" class="legal-tab-btn" role="tab" aria-selected="false" data-legal-tab="cookies">🍪 Cookies y Datos</button>
+        </div>
         <div class="legal-modal-content">
-          <h3>1. Información General y Responsable</h3>
-          <p>
-            <strong>¡PENALTAZO!</strong> es un videojuego web gratuito de entretenimiento deportivo creado y desarrollado por <strong>Legnatore</strong> en 2026. El acceso y uso del juego es libre y no requiere registro de datos personales sensibles ni creación de cuentas con correo electrónico.
-          </p>
-          <h3>2. Almacenamiento Local y Cookies Técnicas</h3>
-          <p>
-            Esta aplicación utiliza el almacenamiento local del navegador (<code>localStorage</code> y <code>sessionStorage</code>) exclusivamente para recordar tus preferencias técnicas de juego: el apodo elegido para las salas multijugador, el tema visual seleccionado y el identificador temporal de sesión para reconectarte a tu partida si cambias de aplicación en el móvil.
-          </p>
-          <h3>3. Publicidad de Terceros y Google AdSense</h3>
-          <p>
-            Este sitio web puede mostrar anuncios proporcionados por proveedores externos como <strong>Google AdSense</strong>. Google y sus socios utilizan cookies (como la cookie de DoubleClick) para mostrar anuncios relevantes basados en las visitas previas del usuario a este u otros sitios web en Internet. Los usuarios pueden inhabilitar el uso de la publicidad personalizada accediendo a la <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer">Configuración de Anuncios de Google</a>.
-          </p>
-          <h3>4. Condiciones de Uso y Juego Limpio</h3>
-          <p>
-            El usuario se compromete a utilizar apodos respetuosos en las salas multijugador y torneos compartidos. Todos los derechos de código, diseño e interfaz pertenecen a su autor (Legnatore, 2026).
-          </p>
+          <!-- Pestaña 1: Aviso Legal y Condiciones de Uso -->
+          <div class="legal-tab-panel" role="tabpanel" data-legal-panel="aviso">
+            <h3>1. Identificación y Contacto</h3>
+            <p>
+              <strong>¡PENALTAZO!</strong> es un proyecto recreativo web gratuito y sin ánimo de lucro desarrollado bajo el pseudónimo <strong>Legnatore</strong>, accesible en <strong>https://penaltazo.cloud.run</strong>. Correo de contacto público: <a href="mailto:penaltazo.the.game@gmail.com">penaltazo.the.game@gmail.com</a>. El proyecto acepta apoyo voluntario opcional mediante aportaciones externas en Ko-fi, sin prestación de servicios de pago ni compras integradas en el juego.
+            </p>
+            <h3>2. Objeto y Condiciones de Uso</h3>
+            <p>
+              El acceso y disfrute del juego es libre, sin registro ni creación de cuentas. Al utilizarlo te comprometes a hacer un uso lícito, elegir apodos respetuosos (sin contenido ofensivo, ilícito ni datos personales de terceros) y respetar el juego limpio, sin automatización abusiva ni alteración del servicio.
+            </p>
+            <h3>3. Propiedad Intelectual, Parodia y No Afiliación</h3>
+            <p>
+              El código fuente, gráficos, mecánicas y sonidos originales pertenecen a <strong>Legnatore</strong> (2026). <strong>Descargo explícito:</strong> los apodos humorísticos de los bots de la IA, los colores genéricos de las camisetas y los guiños estilísticos a videojuegos retro tienen carácter exclusivamente satírico o de homenaje y <strong>no implican afiliación, patrocinio ni licencia</strong> con clubes, ligas, federaciones, marcas deportivas, jugadores reales ni editoriales. Si algún titular considerase afectados sus derechos, puede escribir a <a href="mailto:penaltazo.the.game@gmail.com">penaltazo.the.game@gmail.com</a> para su revisión inmediata.
+            </p>
+            <h3>4. Responsabilidad y Enlaces Externos</h3>
+            <p>
+              El servicio se ofrece «tal cual», sin garantía de disponibilidad ininterrumpida. Los enlaces externos (Ko-fi, X, WhatsApp, Telegram o Facebook) se rigen por las condiciones y políticas de sus respectivos titulares.
+            </p>
+            <h3>5. Legislación Aplicable</h3>
+            <p>
+              Estas condiciones se rigen por la legislación española y la normativa europea aplicable (incluida la LSSI-CE).
+            </p>
+            <p class="legal-updated-note">Última actualización: 2026.</p>
+          </div>
+
+          <!-- Pestaña 2: Política de Privacidad (RGPD / LOPDGDD) -->
+          <div class="legal-tab-panel hidden" role="tabpanel" data-legal-panel="privacidad">
+            <h3>1. Responsable del Tratamiento</h3>
+            <p>
+              <strong>Legnatore</strong>. Contacto para consultas de privacidad y ejercicio de derechos: <a href="mailto:penaltazo.the.game@gmail.com">penaltazo.the.game@gmail.com</a>.
+            </p>
+            <h3>2. Datos Tratados y Minimización</h3>
+            <p>
+              No existen cuentas de usuario, contraseñas ni base de datos persistente. Únicamente se tratan los siguientes datos mínimos:
+            </p>
+            <ul>
+              <li><strong>Datos técnicos de conexión:</strong> dirección IP y registros técnicos temporales de red/servidor necesarios para enrutar la conexión HTTP/WebSocket y proteger el servicio frente a abusos.</li>
+              <li><strong>Datos efímeros de partida en memoria RAM:</strong> apodo elegido libremente, nombre de torneo y elecciones de disparo o estirada en salas multijugador o torneos en curso.</li>
+              <li><strong>Enlaces de Desafío Asíncrono (<code>?desafio=...</code>):</strong> al compartir un reto asíncrono, el apodo y la secuencia de jugadas se codifican en la propia URL (Base64) que tú decides enviar por tu cuenta, sin almacenarse en nuestros servidores.</li>
+            </ul>
+            <p>
+              <strong>Aviso importante:</strong> utiliza un apodo ficticio y <strong>no introduzcas tu nombre real completo, correo electrónico, teléfono ni otros datos personales</strong> en apodos o nombres de torneo.
+            </p>
+            <h3>3. Finalidades y Bases Jurídicas</h3>
+            <ul>
+              <li>Prestar el juego en tiempo real, sincronizar partidas y torneos y reconectar sesiones activas (<strong>Art. 6.1.b RGPD</strong>, ejecución del servicio solicitado por el usuario).</li>
+              <li>Seguridad técnica, estabilidad del servidor y prevención de abusos (<strong>Art. 6.1.f RGPD</strong>, interés legítimo).</li>
+            </ul>
+            <h3>4. Plazos de Conservación</h3>
+            <ul>
+              <li><strong>Salas y torneos en memoria RAM del servidor:</strong> se eliminan automáticamente por inactividad tras <strong>10 a 60 minutos</strong> (o al finalizar/reiniciar el servicio).</li>
+              <li><strong>Almacenamiento de sesión (<code>sessionStorage</code>):</strong> se borra al cerrar la pestaña del navegador.</li>
+              <li><strong>Preferencias guardadas por ti (<code>localStorage</code>):</strong> permanecen en tu dispositivo hasta que pulses «Borrar mis datos guardados» en la pestaña «Cookies y Datos» o limpies tu navegador.</li>
+            </ul>
+            <h3>5. Destinatarios y Transferencias Internacionales</h3>
+            <p>
+              No se ceden ni venden datos a terceros. Se utilizan únicamente proveedores técnicos necesarios:
+            </p>
+            <ul>
+              <li><strong>Google Cloud Run (región <code>europe-west2</code>, Londres, Reino Unido):</strong> alojamiento de la aplicación y enrutamiento de red, amparado por la <strong>decisión de adecuación de la Comisión Europea</strong> para el Reino Unido (Art. 45 RGPD).</li>
+              <li><strong>Google Fonts (Google LLC, EE. UU.):</strong> carga de tipografías web desde <code>fonts.googleapis.com</code> y <code>fonts.gstatic.com</code>, lo que implica la transmisión técnica de la IP del navegador a Google LLC, entidad adherida al <strong>Marco de Privacidad de Datos UE-EE. UU. (EU-U.S. Data Privacy Framework)</strong> (<a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Política de Privacidad de Google</a>).</li>
+              <li><strong>Servicios externos opcionales:</strong> si haces clic voluntariamente en enlaces hacia <strong>Ko-fi</strong>, <strong>WhatsApp</strong>, <strong>X</strong>, <strong>Telegram</strong> o <strong>Facebook</strong>, abandonas este sitio y quedas sujeto a sus propias políticas de privacidad (con cabecera <code>Referrer-Policy</code> restrictiva para no enviar parámetros de partida).</li>
+            </ul>
+            <h3>6. Menores de Edad</h3>
+            <p>
+              Conforme al Art. 7 de la LOPDGDD (LO 3/2018), el uso autónomo que implique tratamiento de datos personales está dirigido a mayores de <strong>14 años</strong> en España (o con autorización de madre, padre o tutor legal). No se recaban deliberadamente datos identificativos de menores.
+            </p>
+            <h3>7. Derechos de las Personas Usuarias</h3>
+            <p>
+              Puedes ejercer tus derechos de acceso, rectificación, supresión, oposición, limitación del tratamiento y portabilidad (Arts. 15–22 RGPD) escribiendo a <a href="mailto:penaltazo.the.game@gmail.com">penaltazo.the.game@gmail.com</a>. Asimismo, tienes derecho a presentar una reclamación ante la <strong>Agencia Española de Protección de Datos (AEPD)</strong> en <a href="https://www.aepd.es" target="_blank" rel="noopener noreferrer">https://www.aepd.es</a>.
+            </p>
+          </div>
+
+          <!-- Pestaña 3: Política de Cookies y Almacenamiento Local -->
+          <div class="legal-tab-panel hidden" role="tabpanel" data-legal-panel="cookies">
+            <h3>1. Ausencia actual de cookies de seguimiento o publicidad</h3>
+            <p>
+              Actualmente <strong>¡PENALTAZO! NO instala cookies HTTP propias ni de terceros</strong> con fines publicitarios, analíticos o de perfilado. Por este motivo no se muestra un banner de consentimiento de cookies.
+            </p>
+            <h3>2. Almacenamiento local técnico y de preferencias (Art. 22.2 LSSI-CE)</h3>
+            <p>
+              La web utiliza únicamente almacenamiento local del navegador exento de consentimiento (estrictamente necesario para funcionar o recordar preferencias que tú mismo eliges), junto con la caché técnica PWA (<code>Cache Storage</code> del Service Worker) para carga rápida y juego offline contra la IA:
+            </p>
+            <div class="legal-table-wrap">
+              <table class="legal-storage-table">
+                <thead>
+                  <tr>
+                    <th>Clave</th>
+                    <th>Tipo</th>
+                    <th>Finalidad</th>
+                    <th>Duración</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>penaltazo_client_id</code></td>
+                    <td><code>sessionStorage</code> (técnica)</td>
+                    <td>Reconectar a tu partida o torneo si recargas o cambias de app</td>
+                    <td>Fin de la pestaña</td>
+                  </tr>
+                  <tr>
+                    <td><code>penaltazo_active_tournament</code></td>
+                    <td><code>sessionStorage</code> (técnica)</td>
+                    <td>Recuperar el código del torneo activo al reconectar</td>
+                    <td>Fin de la pestaña / salida</td>
+                  </tr>
+                  <tr>
+                    <td><code>penaltazo_player_name</code></td>
+                    <td><code>localStorage</code> (preferencia)</td>
+                    <td>Recordar el apodo que introduces al empezar a jugar</td>
+                    <td>Hasta que lo borres</td>
+                  </tr>
+                  <tr>
+                    <td><code>penaltazo_theme</code></td>
+                    <td><code>localStorage</code> (preferencia)</td>
+                    <td>Recordar el tema visual solo si cambias el selector</td>
+                    <td>Hasta que lo borres</td>
+                  </tr>
+                  <tr>
+                    <td><code>penaltazo_muted</code></td>
+                    <td><code>localStorage</code> (preferencia)</td>
+                    <td>Recordar si silencias el sonido con el botón 🔊/🔇</td>
+                    <td>Hasta que lo borres</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <h3>3. Publicidad futura</h3>
+            <p>
+              En caso de que en el futuro se active publicidad de terceros (como Google AdSense), <strong>ninguna cookie publicitaria se cargará</strong> sin solicitar antes tu consentimiento expreso e informado mediante una plataforma de gestión de consentimiento (CMP) conforme a las directrices de la AEPD y el RGPD.
+            </p>
+            <h3>4. Gestión y borrado de tus datos locales</h3>
+            <div class="legal-clear-data-box">
+              <p>
+                Puedes eliminar al instante todos los datos guardados por ¡PENALTAZO! en este navegador pulsando el siguiente botón:
+              </p>
+              <button type="button" id="clear-local-data-btn" class="btn btn-outline legal-clear-btn">
+                🗑️ Borrar mis datos guardados en este navegador
+              </button>
+              <p>
+                También puedes borrar el almacenamiento local y la caché en cualquier momento desde la configuración de privacidad de tu navegador (Chrome, Firefox, Safari o Edge).
+              </p>
+            </div>
+          </div>
         </div>
         <div class="modal-actions">
           <button id="close-legal-modal-btn" class="btn btn-primary">
@@ -1152,11 +1285,11 @@
       </a>
     </div>
     <div class="footer-legal-links">
-      <button type="button" id="open-privacy-btn" class="footer-link-btn">Privacidad y Cookies</button>
+      <button type="button" id="open-legal-notice-btn" class="footer-link-btn">Aviso Legal</button>
       <span class="footer-sep">&bull;</span>
-      <button type="button" id="open-terms-btn" class="footer-link-btn">Condiciones de Uso</button>
+      <button type="button" id="open-privacy-btn" class="footer-link-btn">Privacidad</button>
       <span class="footer-sep">&bull;</span>
-      <a href="/ads.txt" target="_blank" rel="noopener noreferrer" class="footer-link-btn">ads.txt</a>
+      <button type="button" id="open-cookies-btn" class="footer-link-btn">Cookies y Datos</button>
     </div>
   </footer>
 
@@ -1165,14 +1298,14 @@
 
   <!-- Scripts: Socket.io primero, luego módulos -->
   <script src="/socket.io/socket.io.js"></script>
-  <script src="js/audio.js?v=5.10"></script>
-  <script src="js/ai-opponent.js?v=5.10"></script>
-  <script src="js/goal-grid.js?v=5.10"></script>
-  <script src="js/animation.js?v=5.10"></script>
-  <script src="js/scoreboard.js?v=5.10"></script>
-  <script src="js/kits.js?v=5.10"></script>
-  <script src="js/tournament.js?v=5.10"></script>
-  <script src="js/network.js?v=5.10"></script>
-  <script src="js/main.js?v=5.10"></script>
+  <script src="js/audio.js?v=5.11"></script>
+  <script src="js/ai-opponent.js?v=5.11"></script>
+  <script src="js/goal-grid.js?v=5.11"></script>
+  <script src="js/animation.js?v=5.11"></script>
+  <script src="js/scoreboard.js?v=5.11"></script>
+  <script src="js/kits.js?v=5.11"></script>
+  <script src="js/tournament.js?v=5.11"></script>
+  <script src="js/network.js?v=5.11"></script>
+  <script src="js/main.js?v=5.11"></script>
 </body>
 </html>

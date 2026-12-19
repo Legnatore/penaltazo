@@ -545,4 +545,35 @@ describe('Penaltazo - Pruebas automáticas', () => {
     assert.equal(turn12.gameOver, true);
     assert.equal(turn12.winner, 'P1');
   });
+
+  test('Legal/Privacidad: cabeceras HTTP de seguridad y textos obligatorios RGPD/LSSI-CE', async () => {
+    for (const route of ['/', '/api/health']) {
+      const res = await fetch(`${baseUrl}${route}`);
+      assert.equal(res.status, 200, `${route} debe responder 200`);
+      assert.equal(res.headers.get('x-powered-by'), null, `${route} no debe exponer x-powered-by`);
+      assert.equal(res.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+      assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+      assert.equal(res.headers.get('x-frame-options'), 'SAMEORIGIN');
+      const pp = res.headers.get('permissions-policy') || '';
+      assert.ok(pp.includes('camera=()'), 'Permissions-Policy debe restringir camera');
+      assert.ok(pp.includes('microphone=()'), 'Permissions-Policy debe restringir microphone');
+      assert.ok(pp.includes('geolocation=()'), 'Permissions-Policy debe restringir geolocation');
+    }
+
+    const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+    const mainJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'main.js'), 'utf8');
+
+    assert.ok(html.includes('penaltazo.the.game@gmail.com'), 'Debe aparecer el correo público de contacto');
+    assert.ok(html.includes('https://www.aepd.es'), 'Debe aparecer el enlace a la AEPD');
+    assert.ok(html.includes('data-legal-tab="aviso"'), 'Debe existir la pestaña aviso');
+    assert.ok(html.includes('data-legal-tab="privacidad"'), 'Debe existir la pestaña privacidad');
+    assert.ok(html.includes('data-legal-tab="cookies"'), 'Debe existir la pestaña cookies');
+    assert.ok(html.includes('id="clear-local-data-btn"'), 'Debe existir el botón de borrado local');
+    assert.ok(mainJs.includes("getElementById('clear-local-data-btn')"), 'main.js debe enlazar el botón de borrado');
+
+    assert.ok(!html.includes('CR7'), 'No debe quedar placeholder CR7');
+    assert.ok(!html.includes('Champions de Amigos'), 'No debe quedar placeholder Champions de Amigos');
+    assert.ok(!html.includes('DoubleClick'), 'No debe quedar mención inexacta a DoubleClick');
+    assert.ok(!html.includes('href="/ads.txt"'), 'No debe quedar enlace visible a /ads.txt en el footer');
+  });
 });

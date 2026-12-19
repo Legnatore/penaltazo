@@ -11,6 +11,21 @@
   <meta name="author" content="Legnatore">
   <meta name="robots" content="index, follow, max-image-preview:large">
   <link rel="canonical" href="https://penaltazo.cloud.run/">
+  <meta name="google-site-verification" content="7uKXZ9ND7u8kGgwXU3GqHpAn3bfL5cqeFR93N579O40" />
+
+  <!-- Google Consent Mode v2 (Modo Básico: GTM-ND5TQ7BW bloqueado hasta consentimiento expreso) -->
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){ dataLayer.push(arguments); }
+    gtag('consent', 'default', {
+      ad_storage: 'denied',
+      ad_user_data: 'denied',
+      ad_personalization: 'denied',
+      analytics_storage: 'denied',
+      functionality_storage: 'granted',
+      security_storage: 'granted'
+    });
+  </script>
 
   <!-- 2. PWA & Mobile Web App Meta Tags -->
   <link rel="manifest" href="/manifest.json">
@@ -84,8 +99,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Montserrat:ital,wght@0,500;0,700;0,800;0,900;1,800&family=Press+Start+2P&family=Teko:wght@600;700&family=VT323&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=5.11">
-  <link rel="stylesheet" href="css/animations.css?v=5.11">
+  <link rel="stylesheet" href="css/style.css?v=5.12">
+  <link rel="stylesheet" href="css/animations.css?v=5.12">
 </head>
 <body data-ad-placeholders="hidden">
   <!-- Encabezado de la aplicación -->
@@ -893,6 +908,7 @@
               <li><strong>Datos técnicos de conexión:</strong> dirección IP y registros técnicos temporales de red/servidor necesarios para enrutar la conexión HTTP/WebSocket y proteger el servicio frente a abusos.</li>
               <li><strong>Datos efímeros de partida en memoria RAM:</strong> apodo elegido libremente, nombre de torneo y elecciones de disparo o estirada en salas multijugador o torneos en curso.</li>
               <li><strong>Enlaces de Desafío Asíncrono (<code>?desafio=...</code>):</strong> al compartir un reto asíncrono, el apodo y la secuencia de jugadas se codifican en la propia URL (Base64) que tú decides enviar por tu cuenta, sin almacenarse en nuestros servidores.</li>
+              <li><strong>Datos analíticos agregados (solo con tu consentimiento):</strong> si aceptas las cookies analíticas, se activa <strong>Google Tag Manager (<code>GTM-ND5TQ7BW</code>)</strong> para medir visitas, páginas vistas y uso agregado del juego (por ejemplo mediante Google Analytics 4). Si las rechazas o no eliges, no se carga ningún script de medición.</li>
             </ul>
             <p>
               <strong>Aviso importante:</strong> utiliza un apodo ficticio y <strong>no introduzcas tu nombre real completo, correo electrónico, teléfono ni otros datos personales</strong> en apodos o nombres de torneo.
@@ -901,12 +917,14 @@
             <ul>
               <li>Prestar el juego en tiempo real, sincronizar partidas y torneos y reconectar sesiones activas (<strong>Art. 6.1.b RGPD</strong>, ejecución del servicio solicitado por el usuario).</li>
               <li>Seguridad técnica, estabilidad del servidor y prevención de abusos (<strong>Art. 6.1.f RGPD</strong>, interés legítimo).</li>
+              <li>Medición de tráfico y analítica web agregada mediante Google Tag Manager (<strong>Art. 6.1.a RGPD</strong>, consentimiento expreso), revocable en cualquier momento desde «Cookies y Datos» sin afectar al acceso al juego.</li>
             </ul>
             <h3>4. Plazos de Conservación</h3>
             <ul>
               <li><strong>Salas y torneos en memoria RAM del servidor:</strong> se eliminan automáticamente por inactividad tras <strong>10 a 60 minutos</strong> (o al finalizar/reiniciar el servicio).</li>
               <li><strong>Almacenamiento de sesión (<code>sessionStorage</code>):</strong> se borra al cerrar la pestaña del navegador.</li>
               <li><strong>Preferencias guardadas por ti (<code>localStorage</code>):</strong> permanecen en tu dispositivo hasta que pulses «Borrar mis datos guardados» en la pestaña «Cookies y Datos» o limpies tu navegador.</li>
+              <li><strong>Elección de cookies y analítica opcional:</strong> tu decisión sobre cookies se conserva hasta <strong>12 meses</strong> (o hasta que la borres). Si aceptas analítica, las cookies analíticas de Google pueden permanecer hasta <strong>2 años</strong> o hasta que revoques el consentimiento / limpies tu navegador.</li>
             </ul>
             <h3>5. Destinatarios y Transferencias Internacionales</h3>
             <p>
@@ -915,6 +933,7 @@
             <ul>
               <li><strong>Google Cloud Run (región <code>europe-west2</code>, Londres, Reino Unido):</strong> alojamiento de la aplicación y enrutamiento de red, amparado por la <strong>decisión de adecuación de la Comisión Europea</strong> para el Reino Unido (Art. 45 RGPD).</li>
               <li><strong>Google Fonts (Google LLC, EE. UU.):</strong> carga de tipografías web desde <code>fonts.googleapis.com</code> y <code>fonts.gstatic.com</code>, lo que implica la transmisión técnica de la IP del navegador a Google LLC, entidad adherida al <strong>Marco de Privacidad de Datos UE-EE. UU. (EU-U.S. Data Privacy Framework)</strong> (<a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Política de Privacidad de Google</a>).</li>
+              <li><strong>Google Tag Manager y herramientas de analítica de Google (Google LLC, EE. UU.):</strong> activas <strong>únicamente con tu consentimiento previo</strong>, amparadas por el <strong>Marco de Privacidad de Datos UE-EE. UU. (EU-U.S. Data Privacy Framework)</strong> (<a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Política de Privacidad de Google</a>).</li>
               <li><strong>Servicios externos opcionales:</strong> si haces clic voluntariamente en enlaces hacia <strong>Ko-fi</strong>, <strong>WhatsApp</strong>, <strong>X</strong>, <strong>Telegram</strong> o <strong>Facebook</strong>, abandonas este sitio y quedas sujeto a sus propias políticas de privacidad (con cabecera <code>Referrer-Policy</code> restrictiva para no enviar parámetros de partida).</li>
             </ul>
             <h3>6. Menores de Edad</h3>
@@ -929,13 +948,22 @@
 
           <!-- Pestaña 3: Política de Cookies y Almacenamiento Local -->
           <div class="legal-tab-panel hidden" role="tabpanel" data-legal-panel="cookies">
-            <h3>1. Ausencia actual de cookies de seguimiento o publicidad</h3>
+            <h3>1. Estado de cookies y consentimiento previo</h3>
             <p>
-              Actualmente <strong>¡PENALTAZO! NO instala cookies HTTP propias ni de terceros</strong> con fines publicitarios, analíticos o de perfilado. Por este motivo no se muestra un banner de consentimiento de cookies.
+              Las cookies y etiquetas analíticas permanecen <strong>bloqueadas por defecto</strong>. <strong>Google Tag Manager (<code>GTM-ND5TQ7BW</code>)</strong> solo se carga si das tu consentimiento expreso (Google Consent Mode v2 en modo básico). No hay cookies publicitarias ni de marketing activas actualmente.
             </p>
-            <h3>2. Almacenamiento local técnico y de preferencias (Art. 22.2 LSSI-CE)</h3>
+            <div class="legal-consent-box">
+              <p class="legal-consent-status-row">
+                Estado actual: <strong id="cookie-consent-status" class="consent-status-badge status-pending">⏳ Pendiente de elección (Google Tag Manager bloqueado)</strong>
+              </p>
+              <div class="legal-consent-actions">
+                <button type="button" id="modal-accept-analytics-btn" class="btn legal-consent-btn">✅ Aceptar analítica</button>
+                <button type="button" id="modal-reject-analytics-btn" class="btn legal-consent-btn">🚫 Rechazar analítica</button>
+              </div>
+            </div>
+            <h3>2. Almacenamiento técnico y de preferencias (exento de consentimiento, Art. 22.2 LSSI-CE)</h3>
             <p>
-              La web utiliza únicamente almacenamiento local del navegador exento de consentimiento (estrictamente necesario para funcionar o recordar preferencias que tú mismo eliges), junto con la caché técnica PWA (<code>Cache Storage</code> del Service Worker) para carga rápida y juego offline contra la IA:
+              La web utiliza almacenamiento local del navegador exento de consentimiento (estrictamente necesario para funcionar o recordar preferencias que tú mismo eliges), junto con la caché técnica PWA (<code>Cache Storage</code> del Service Worker) para carga rápida y juego offline contra la IA:
             </p>
             <div class="legal-table-wrap">
               <table class="legal-storage-table">
@@ -978,17 +1006,50 @@
                     <td>Recordar si silencias el sonido con el botón 🔊/🔇</td>
                     <td>Hasta que lo borres</td>
                   </tr>
+                  <tr>
+                    <td><code>penaltazo_cookie_consent</code></td>
+                    <td><code>localStorage</code> (técnica)</td>
+                    <td>Guardar tu decisión sobre cookies analíticas para no volver a preguntarte</td>
+                    <td>Hasta 12 meses / borrado</td>
+                  </tr>
                 </tbody>
               </table>
             </div>
-            <h3>3. Publicidad futura</h3>
+            <h3>3. Cookies y etiquetas analíticas opcionales (requieren consentimiento previo)</h3>
+            <div class="legal-table-wrap">
+              <table class="legal-storage-table">
+                <thead>
+                  <tr>
+                    <th>Identificador</th>
+                    <th>Proveedor</th>
+                    <th>Finalidad</th>
+                    <th>Duración</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>GTM-ND5TQ7BW</code></td>
+                    <td>Google Tag Manager (Google LLC)</td>
+                    <td>Cargar etiquetas de medición de tráfico solo tras tu aceptación</td>
+                    <td>Solo si aceptas</td>
+                  </tr>
+                  <tr>
+                    <td><code>_ga</code>, <code>_ga_*</code></td>
+                    <td>Google Analytics 4 vía GTM (Google LLC)</td>
+                    <td>Medir visitas y uso agregado de la web de forma estadística</td>
+                    <td>Hasta 2 años (si aceptas)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <h3>4. Publicidad futura</h3>
             <p>
               En caso de que en el futuro se active publicidad de terceros (como Google AdSense), <strong>ninguna cookie publicitaria se cargará</strong> sin solicitar antes tu consentimiento expreso e informado mediante una plataforma de gestión de consentimiento (CMP) conforme a las directrices de la AEPD y el RGPD.
             </p>
-            <h3>4. Gestión y borrado de tus datos locales</h3>
+            <h3>5. Gestión y borrado de tus datos locales</h3>
             <div class="legal-clear-data-box">
               <p>
-                Puedes eliminar al instante todos los datos guardados por ¡PENALTAZO! en este navegador pulsando el siguiente botón:
+                Puedes eliminar al instante todos los datos guardados por ¡PENALTAZO! en este navegador (incluida tu elección de cookies y las cookies analíticas) pulsando el siguiente botón:
               </p>
               <button type="button" id="clear-local-data-btn" class="btn btn-outline legal-clear-btn">
                 🗑️ Borrar mis datos guardados en este navegador
@@ -1293,19 +1354,37 @@
     </div>
   </footer>
 
+  <!-- Banner de Consentimiento de Cookies (1ª capa AEPD / LSSI-CE Art. 22.2) -->
+  <aside id="cookie-consent-banner" class="cookie-banner hidden" role="dialog" aria-live="polite" aria-label="Preferencias de cookies">
+    <div class="cookie-banner-inner">
+      <div class="cookie-banner-text">
+        <strong>🍪 Cookies y medición de tráfico</strong>
+        <p>
+          Usamos almacenamiento técnico necesario para jugar y, solo si aceptas, <strong>Google Tag Manager</strong> (Google LLC) para medir visitas y mejorar ¡PENALTAZO!. Sin tu permiso permanece bloqueado.
+          <button type="button" id="cookie-config-btn" class="cookie-banner-link">Configurar / Política de Cookies</button>
+        </p>
+      </div>
+      <div class="cookie-banner-actions">
+        <button type="button" id="cookie-reject-btn" class="cookie-banner-btn cookie-banner-btn-equal">Rechazar</button>
+        <button type="button" id="cookie-accept-btn" class="cookie-banner-btn cookie-banner-btn-equal">Aceptar analítica</button>
+      </div>
+    </div>
+  </aside>
+
   <!-- Notificación Toast -->
   <div id="copy-toast" class="toast"></div>
 
   <!-- Scripts: Socket.io primero, luego módulos -->
   <script src="/socket.io/socket.io.js"></script>
-  <script src="js/audio.js?v=5.11"></script>
-  <script src="js/ai-opponent.js?v=5.11"></script>
-  <script src="js/goal-grid.js?v=5.11"></script>
-  <script src="js/animation.js?v=5.11"></script>
-  <script src="js/scoreboard.js?v=5.11"></script>
-  <script src="js/kits.js?v=5.11"></script>
-  <script src="js/tournament.js?v=5.11"></script>
-  <script src="js/network.js?v=5.11"></script>
-  <script src="js/main.js?v=5.11"></script>
+  <script src="js/audio.js?v=5.12"></script>
+  <script src="js/ai-opponent.js?v=5.12"></script>
+  <script src="js/goal-grid.js?v=5.12"></script>
+  <script src="js/animation.js?v=5.12"></script>
+  <script src="js/scoreboard.js?v=5.12"></script>
+  <script src="js/kits.js?v=5.12"></script>
+  <script src="js/tournament.js?v=5.12"></script>
+  <script src="js/network.js?v=5.12"></script>
+  <script src="js/consent.js?v=5.12"></script>
+  <script src="js/main.js?v=5.12"></script>
 </body>
 </html>

@@ -576,4 +576,142 @@ describe('Penaltazo - Pruebas automáticas', () => {
     assert.ok(!html.includes('DoubleClick'), 'No debe quedar mención inexacta a DoubleClick');
     assert.ok(!html.includes('href="/ads.txt"'), 'No debe quedar enlace visible a /ads.txt en el footer');
   });
+
+  test('Search Console y GTM: Consent Mode v2 Básico, banner AEPD y exclusión cross-origin en SW', async () => {
+    const res = await fetch(`${baseUrl}/`);
+    assert.equal(res.status, 200);
+    const liveHtml = await res.text();
+    const gscTag = '<meta name="google-site-verification" content="7uKXZ9ND7u8kGgwXU3GqHpAn3bfL5cqeFR93N579O40" />';
+    assert.ok(liveHtml.includes(gscTag), 'GET / debe incluir la etiqueta de Google Search Console');
+    assert.ok(liveHtml.includes("analytics_storage: 'denied'"), 'Debe inicializar analytics_storage en denied');
+    assert.ok(liveHtml.includes('id="cookie-consent-banner"'), 'Debe existir el banner de cookies');
+    assert.ok(liveHtml.includes('id="cookie-accept-btn"'), 'Debe existir botón aceptar en el banner');
+    assert.ok(liveHtml.includes('id="cookie-reject-btn"'), 'Debe existir botón rechazar en el banner');
+    assert.ok(liveHtml.includes('id="cookie-config-btn"'), 'Debe existir enlace configurar en el banner');
+    assert.ok(liveHtml.includes('GTM-ND5TQ7BW'), 'Debe declarar GTM-ND5TQ7BW en los textos legales');
+    assert.ok(!/<script[^>]+googletagmanager\.com/i.test(liveHtml), 'No debe cargar GTM estáticamente en <script>');
+    assert.ok(!/<iframe[^>]+googletagmanager\.com/i.test(liveHtml), 'No debe incluir <iframe ns.html> estático de GTM');
+
+    const swSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'sw.js'), 'utf8');
+    assert.ok(swSrc.includes('url.origin !== self.location.origin'), 'sw.js debe ignorar orígenes externos');
+    assert.ok(swSrc.includes("'/js/consent.js'"), 'sw.js debe precachear /js/consent.js');
+
+    // Simular ejecución aislada de public/js/consent.js en vm
+    const consentSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'consent.js'), 'utf8');
+    const storageData = new Map();
+    const storageWrites = [];
+    const appendedScripts = [];
+    const makeClassList = (initial = []) => {
+      const set = new Set(initial);
+      return {
+        add: (c) => set.add(c),
+        remove: (c) => set.delete(c),
+        toggle: (c, force) => {
+          const next = typeof force === 'boolean' ? force : !set.has(c);
+          if (next) set.add(c);
+          else set.delete(c);
+          return next;
+        },
+        contains: (c) => set.has(c)
+      };
+    };
+    const makeEl = (id, classes = []) => ({
+      id,
+      classList: makeClassList(classes),
+      textContent: '',
+      attributes: {},
+      setAttribute(k, v) { this.attributes[k] = String(v); },
+      addEventListener() {}
+    });
+    const elements = {
+      'cookie-consent-banner': makeEl('cookie-consent-banner', ['hidden']),
+      'cookie-consent-status': makeEl('cookie-consent-status', ['status-pending']),
+      'cookie-accept-btn': makeEl('cookie-accept-btn'),
+      'cookie-reject-btn': makeEl('cookie-reject-btn'),
+      'modal-accept-analytics-btn': makeEl('modal-accept-analytics-btn'),
+      'modal-reject-analytics-btn': makeEl('modal-reject-analytics-btn')
+    };
+    const cookieWrites = [];
+    const mockDocument = {
+      readyState: 'complete',
+      getElementById: (id) => elements[id] || null,
+      querySelector: (sel) => {
+        if (sel.includes('data-gtm-id="GTM-ND5TQ7BW"')) {
+          return appendedScripts.find((s) => s.attributes['data-gtm-id'] === 'GTM-ND5TQ7BW') || null;
+        }
+        return null;
+      },
+      createElement: (tag) => ({
+        tag,
+        async: false,
+        src: '',
+        attributes: {},
+        setAttribute(k, v) { this.attributes[k] = String(v); }
+      }),
+      head: {
+        appendChild: (node) => { appendedScripts.push(node); }
+      },
+      addEventListener() {},
+      get cookie() { return '_ga=GA1.1.123; _ga_TEST=GS1.1.999'; },
+      set cookie(val) { cookieWrites.push(val); }
+    };
+    const mockWindow = {
+      dataLayer: [],
+      gtagCalls: [],
+      gtag(...args) {
+        this.gtagCalls.push(args);
+        this.dataLayer.push(args);
+      },
+      location: { hostname: 'penaltazo.cloud.run' },
+      dispatchEvent() {}
+    };
+    const ctx = vm.createContext({
+      window: mockWindow,
+      document: mockDocument,
+      localStorage: {
+        getItem: (k) => (storageData.has(k) ? storageData.get(k) : null),
+        setItem: (k, v) => { storageWrites.push([k, v]); storageData.set(k, v); },
+        removeItem: (k) => { storageData.delete(k); }
+      },
+      CustomEvent: class { constructor(name, opts) { this.name = name; this.detail = opts && opts.detail; } },
+      Date,
+      JSON,
+      Number,
+      Boolean,
+      console
+    });
+    vm.runInContext(consentSrc, ctx);
+
+    const consent = mockWindow.PenaltazoConsent;
+    // 1. Visita limpia: pendiente, 0 escrituras en localStorage, banner visible, 0 scripts GTM
+    assert.equal(consent.getConsentState(), 'pending');
+    assert.equal(storageWrites.length, 0, 'No debe escribir en localStorage antes de que el usuario elija');
+    assert.equal(elements['cookie-consent-banner'].classList.contains('hidden'), false, 'El banner debe mostrarse en visita limpia');
+    assert.equal(appendedScripts.length, 0, 'No debe inyectar GTM antes de aceptar');
+
+    // 2. Rechazar: persiste false, oculta banner, update denied, 0 scripts GTM
+    consent.rejectAnalytics();
+    assert.equal(consent.getConsentState(), 'denied');
+    assert.equal(elements['cookie-consent-banner'].classList.contains('hidden'), true);
+    assert.equal(appendedScripts.length, 0, 'No debe inyectar GTM tras rechazar');
+    assert.equal(mockWindow.gtagCalls.at(-1)[2].analytics_storage, 'denied');
+    assert.ok(cookieWrites.some((c) => c.startsWith('_ga=;')), 'Debe expirar cookie _ga al rechazar');
+
+    // 3. Aceptar: persiste true, oculta banner, update granted, inyecta GTM exactamente 1 vez
+    consent.acceptAnalytics();
+    assert.equal(consent.getConsentState(), 'granted');
+    assert.equal(elements['cookie-consent-banner'].classList.contains('hidden'), true);
+    assert.equal(mockWindow.gtagCalls.at(-1)[2].analytics_storage, 'granted');
+    assert.equal(appendedScripts.length, 1);
+    assert.equal(appendedScripts[0].src, 'https://www.googletagmanager.com/gtm.js?id=GTM-ND5TQ7BW');
+    consent.acceptAnalytics();
+    assert.equal(appendedScripts.length, 1, 'No debe duplicar el script de GTM');
+
+    // 4. Reset: borra clave, vuelve a pending y muestra el banner
+    consent.resetConsent();
+    assert.equal(storageData.has('penaltazo_cookie_consent'), false);
+    assert.equal(consent.getConsentState(), 'pending');
+    assert.equal(mockWindow.gtagCalls.at(-1)[2].analytics_storage, 'denied');
+    assert.equal(elements['cookie-consent-banner'].classList.contains('hidden'), false);
+  });
 });

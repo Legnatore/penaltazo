@@ -2912,6 +2912,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const openLegalNoticeBtn = document.getElementById('open-legal-notice-btn');
   const openPrivacyBtn = document.getElementById('open-privacy-btn');
   const openCookiesBtn = document.getElementById('open-cookies-btn');
+  const cookieConfigBtn = document.getElementById('cookie-config-btn');
   const closeLegalModalBtn = document.getElementById('close-legal-modal-btn');
   const clearLocalDataBtn = document.getElementById('clear-local-data-btn');
   const legalTabBtns = legalModal ? legalModal.querySelectorAll('.legal-tab-btn') : [];
@@ -2945,6 +2946,9 @@ document.addEventListener('DOMContentLoaded', () => {
   function openLegalModal(tabName = 'aviso') {
     if (!legalModal) return;
     selectLegalTab(tabName);
+    if (window.PenaltazoConsent && typeof window.PenaltazoConsent.syncUI === 'function') {
+      window.PenaltazoConsent.syncUI();
+    }
     legalModal.classList.remove('hidden');
   }
 
@@ -2957,6 +2961,18 @@ document.addEventListener('DOMContentLoaded', () => {
   if (openCookiesBtn) {
     openCookiesBtn.addEventListener('click', () => openLegalModal('cookies'));
   }
+  if (cookieConfigBtn) {
+    cookieConfigBtn.addEventListener('click', () => openLegalModal('cookies'));
+  }
+  window.addEventListener('penaltazo:consent-changed', (ev) => {
+    const detail = ev && ev.detail ? ev.detail : {};
+    if (!detail.userInitiated) return;
+    if (detail.state === 'granted') {
+      showToast('✅ Preferencia guardada: analítica activada.');
+    } else if (detail.state === 'denied') {
+      showToast('🚫 Preferencia guardada: analítica desactivada.');
+    }
+  });
   legalTabBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
       selectLegalTab(btn.getAttribute('data-legal-tab'));
@@ -2965,7 +2981,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (clearLocalDataBtn) {
     clearLocalDataBtn.addEventListener('click', () => {
       try {
-        ['penaltazo_player_name', 'penaltazo_theme', 'penaltazo_muted', 'penaltazo_team_kit'].forEach((key) => {
+        ['penaltazo_player_name', 'penaltazo_theme', 'penaltazo_muted', 'penaltazo_team_kit', 'penaltazo_cookie_consent'].forEach((key) => {
           localStorage.removeItem(key);
         });
       } catch (e) {}
@@ -2974,6 +2990,9 @@ document.addEventListener('DOMContentLoaded', () => {
           sessionStorage.removeItem(key);
         });
       } catch (e) {}
+      if (window.PenaltazoConsent && typeof window.PenaltazoConsent.resetConsent === 'function') {
+        window.PenaltazoConsent.resetConsent();
+      }
       if (playerNameInput) {
         playerNameInput.value = '';
       }

@@ -1,7 +1,7 @@
 /**
  * Service Worker de ¡PENALTAZO! (PWA Offline-First para modo práctica vs IA)
  */
-const CACHE_NAME = 'penaltazo-pwa-v6.7';
+const CACHE_NAME = 'penaltazo-pwa-v6.8';
 const CORE_ASSETS = [
   '/',
   '/index.html',
@@ -21,6 +21,7 @@ const CORE_ASSETS = [
   '/js/kits.js',
   '/js/tournament.js',
   '/js/network.js',
+  '/js/consent.js',
   '/js/main.js',
   '/assets/audio/penaltazo.mp3',
   '/assets/icons/icon.svg'
@@ -54,7 +55,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
 
   // Ignorar peticiones que no sean GET o que vayan al endpoint en tiempo real de Socket.io / API
-  if (request.method !== 'GET' || url.pathname.startsWith('/socket.io/') || url.pathname.startsWith('/api/')) {
+  if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/socket.io/') || url.pathname.startsWith('/api/')) {
     return;
   }
 

@@ -7187,19 +7187,20 @@ body[data-theme="sensible"] .footer-social-pill {
     display: none !important;
   }
 
-  /* Los 3 botones de competición en una sola fila horizontal con mismo tamaño */
+  /* Modos principales (1 vs 1 y Torneo) en 2 tarjetas destacadas + reto asíncrono compacto debajo */
   .competition-options-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0.45rem;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.55rem 0.65rem;
     width: 100%;
+    padding: 0.15rem 0.05rem;
   }
 
   .btn-competition-option {
-    padding: 0.35rem 0.6rem !important;
+    padding: 0.4rem 0.75rem !important;
     font-size: 0.82rem !important;
-    min-height: 38px !important;
-    height: 38px !important;
+    min-height: 36px !important;
+    height: auto !important;
     border-radius: 10px !important;
     margin: 0 !important;
     white-space: nowrap !important;
@@ -7207,7 +7208,7 @@ body[data-theme="sensible"] .footer-social-pill {
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
-    gap: 0.4rem !important;
+    gap: 0.45rem !important;
   }
 
   .btn-competition-option .btn-icon {
@@ -7217,6 +7218,33 @@ body[data-theme="sensible"] .footer-social-pill {
   .btn-competition-option .btn-text {
     font-size: 0.82rem !important;
     font-weight: 800 !important;
+  }
+
+  .btn-competition-option.btn-featured-mode {
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0.22rem !important;
+    min-height: 82px !important;
+    padding: 0.62rem 0.9rem !important;
+    border-radius: 14px !important;
+    white-space: normal !important;
+  }
+
+  .btn-competition-option.btn-featured-mode .btn-icon {
+    font-size: 1.4rem !important;
+  }
+
+  .btn-competition-option.btn-featured-mode .btn-text {
+    font-size: 1.05rem !important;
+    letter-spacing: 0.02em;
+  }
+
+  .btn-competition-option.btn-async-compact {
+    grid-column: 1 / -1;
+    min-height: 36px !important;
+    padding: 0.35rem 0.75rem !important;
+    font-size: 0.79rem !important;
   }
 
   /* Modos secundarios en 2 columnas equilibradas */
@@ -10129,5 +10157,335 @@ body[data-theme="oficina"] .legal-consent-box {
   .legal-consent-btn {
     flex: 1 1 auto;
     width: 100%;
+  }
+}
+
+/* =========================================================
+   MODOS DESTACADOS EN LOBBY: DUELO 1 VS 1 Y TORNEO
+   ========================================================= */
+.btn-competition-option.btn-featured-mode {
+  position: relative;
+  overflow: hidden;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0.28rem !important;
+  min-height: 88px !important;
+  padding: 0.85rem 1.05rem !important;
+  border-radius: 16px !important;
+  transition: transform 0.16s ease, box-shadow 0.18s ease, filter 0.16s ease;
+}
+
+.btn-competition-option.btn-featured-mode::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.24) 48%,
+    transparent 74%
+  );
+  transform: translateX(-130%);
+  transition: transform 0.55s ease;
+  pointer-events: none;
+}
+
+.btn-competition-option.btn-featured-mode:hover:not(:disabled)::after {
+  transform: translateX(130%);
+}
+
+.featured-mode-top {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42rem;
+  flex-wrap: wrap;
+}
+
+.btn-competition-option.btn-featured-mode .btn-icon {
+  font-size: 1.55rem !important;
+  line-height: 1;
+}
+
+.featured-mode-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.52rem;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: rgba(15, 23, 42, 0.22);
+  color: inherit;
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  line-height: 1.2;
+}
+
+.btn-competition-option.btn-featured-mode .btn-text {
+  font-size: 1.12rem !important;
+  font-weight: 900 !important;
+  line-height: 1.15;
+}
+
+.featured-mode-sub {
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1.2;
+  opacity: 0.92;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.btn-featured-duel {
+  background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 52%, #1d4ed8 100%) !important;
+  color: #ffffff !important;
+  border: 3px solid #0f172a !important;
+  box-shadow: 0 6px 0 #0f172a, 0 12px 24px rgba(2, 132, 199, 0.36) !important;
+}
+
+.btn-featured-duel:hover:not(:disabled) {
+  transform: translateY(-2px);
+  filter: brightness(1.05);
+  box-shadow: 0 8px 0 #0f172a, 0 16px 28px rgba(2, 132, 199, 0.48) !important;
+}
+
+.btn-featured-tourney {
+  background: linear-gradient(135deg, #fde047 0%, #f59e0b 55%, #ea580c 100%) !important;
+  color: #0f172a !important;
+  border: 3px solid #0f172a !important;
+  box-shadow: 0 6px 0 #78350f, 0 12px 24px rgba(245, 158, 11, 0.4) !important;
+}
+
+.btn-featured-tourney:hover:not(:disabled) {
+  transform: translateY(-2px);
+  filter: brightness(1.04);
+  box-shadow: 0 8px 0 #78350f, 0 16px 28px rgba(245, 158, 11, 0.52) !important;
+}
+
+.btn-featured-tourney .featured-mode-badge {
+  background: rgba(15, 23, 42, 0.14);
+  border-color: rgba(15, 23, 42, 0.32);
+  color: #0f172a;
+}
+
+.btn-competition-option.btn-async-compact {
+  min-height: 42px !important;
+  padding: 0.52rem 0.9rem !important;
+  font-size: 0.84rem !important;
+  border-radius: 11px !important;
+  opacity: 0.92;
+}
+
+.btn-competition-option.btn-async-compact:hover:not(:disabled) {
+  opacity: 1;
+}
+
+/* --- Tema PC Penaltazo 4.0 (Windows 95 / Dinamic) --- */
+body[data-theme="pcfutbol"] .btn-competition-option.btn-featured-mode {
+  border-radius: 0 !important;
+  border-top: 3px solid #ffffff !important;
+  border-left: 3px solid #ffffff !important;
+  border-right: 3px solid #202020 !important;
+  border-bottom: 3px solid #202020 !important;
+  outline: 2px solid #ffcc00;
+  outline-offset: -5px;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55) !important;
+}
+
+body[data-theme="pcfutbol"] .btn-featured-duel {
+  background: linear-gradient(180deg, #0033bb 0%, #000080 100%) !important;
+  color: #ffcc00 !important;
+}
+
+body[data-theme="pcfutbol"] .btn-featured-tourney {
+  background: linear-gradient(180deg, #007a1f 0%, #004d12 100%) !important;
+  color: #ffcc00 !important;
+}
+
+body[data-theme="pcfutbol"] .btn-featured-mode .featured-mode-badge {
+  background: #ffcc00;
+  color: #000000;
+  border: 1px solid #000000;
+  border-radius: 0;
+  font-family: 'Montserrat', sans-serif;
+}
+
+body[data-theme="pcfutbol"] .btn-featured-mode .featured-mode-sub {
+  color: #f8fafc;
+  opacity: 0.95;
+}
+
+body[data-theme="pcfutbol"] .btn-competition-option.btn-async-compact {
+  background: #4b1d52 !important;
+  color: #f3e8ff !important;
+  border-radius: 0 !important;
+  border-top: 2px solid #ffffff !important;
+  border-left: 2px solid #ffffff !important;
+  border-right: 2px solid #404040 !important;
+  border-bottom: 2px solid #404040 !important;
+  box-shadow: none !important;
+}
+
+/* --- Tema Sensible Penaltazo (Amiga 16-bit) --- */
+body[data-theme="sensible"] .btn-competition-option.btn-featured-mode {
+  border-radius: 0 !important;
+  border: 4px solid #ffcc00 !important;
+  box-shadow: 5px 5px 0 #000000 !important;
+}
+
+body[data-theme="sensible"] .btn-featured-duel {
+  background: #0055dd !important;
+  color: #ffffff !important;
+}
+
+body[data-theme="sensible"] .btn-featured-tourney {
+  background: #c97a00 !important;
+  color: #ffffff !important;
+}
+
+body[data-theme="sensible"] .btn-competition-option.btn-featured-mode .btn-text {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 0.78rem !important;
+  line-height: 1.35;
+  color: #ffcc00;
+}
+
+body[data-theme="sensible"] .btn-featured-mode .featured-mode-badge {
+  font-family: 'VT323', monospace;
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  background: #001144;
+  color: #ffcc00;
+  border: 2px solid #ffffff;
+  border-radius: 0;
+  text-shadow: none !important;
+}
+
+body[data-theme="sensible"] .btn-featured-mode .featured-mode-sub {
+  font-family: 'VT323', monospace;
+  font-size: 1rem;
+  color: #ffffaa;
+  text-shadow: 1px 1px 0 #000000 !important;
+}
+
+body[data-theme="sensible"] .btn-competition-option.btn-async-compact {
+  background: #550066 !important;
+  border: 2px solid #ffffff !important;
+  box-shadow: 3px 3px 0 #000000 !important;
+}
+
+/* --- Tema Oscuro --- */
+body[data-theme="oscuro"] .btn-featured-duel {
+  background: linear-gradient(135deg, #0ea5e9 0%, #0369a1 100%) !important;
+  color: #ffffff !important;
+  border: 2px solid #38bdf8 !important;
+  box-shadow: 0 6px 22px rgba(14, 165, 233, 0.38) !important;
+}
+
+body[data-theme="oscuro"] .btn-featured-tourney {
+  background: linear-gradient(135deg, #f59e0b 0%, #b45309 100%) !important;
+  color: #ffffff !important;
+  border: 2px solid #fde047 !important;
+  box-shadow: 0 6px 22px rgba(245, 158, 11, 0.38) !important;
+}
+
+body[data-theme="oscuro"] .btn-featured-mode .featured-mode-badge {
+  background: rgba(2, 6, 23, 0.45);
+  color: #f8fafc;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+body[data-theme="oscuro"] .btn-competition-option.btn-async-compact {
+  background: rgba(107, 33, 168, 0.55) !important;
+  border: 1px solid #a855f7 !important;
+  color: #e9d5ff !important;
+  box-shadow: none !important;
+}
+
+/* --- Tema Claro --- */
+body[data-theme="claro"] .btn-featured-duel {
+  background: linear-gradient(135deg, #0284c7 0%, #1d4ed8 100%) !important;
+  color: #ffffff !important;
+  border: 2px solid #0369a1 !important;
+  box-shadow: 0 8px 20px rgba(2, 132, 199, 0.32) !important;
+}
+
+body[data-theme="claro"] .btn-featured-tourney {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important;
+  color: #ffffff !important;
+  border: 2px solid #b45309 !important;
+  box-shadow: 0 8px 20px rgba(217, 119, 6, 0.32) !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2) !important;
+}
+
+body[data-theme="claro"] .btn-featured-tourney .featured-mode-badge {
+  background: rgba(15, 23, 42, 0.22);
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #ffffff;
+}
+
+body[data-theme="claro"] .btn-competition-option.btn-async-compact {
+  background: #f5f3ff !important;
+  color: #6d28d9 !important;
+  border: 1.5px solid #c4b5fd !important;
+  box-shadow: none !important;
+}
+
+/* --- Tema Oficina (Fluent) --- */
+body[data-theme="oficina"] .btn-competition-option.btn-featured-mode {
+  border-radius: 6px !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12) !important;
+}
+
+body[data-theme="oficina"] .btn-featured-duel {
+  background: linear-gradient(135deg, #0067c0 0%, #004e98 100%) !important;
+  color: #ffffff !important;
+  border: 1.5px solid #004578 !important;
+}
+
+body[data-theme="oficina"] .btn-featured-tourney {
+  background: linear-gradient(135deg, #107c10 0%, #0b5a0b 100%) !important;
+  color: #ffffff !important;
+  border: 1.5px solid #094509 !important;
+}
+
+body[data-theme="oficina"] .btn-featured-mode .featured-mode-badge {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.42);
+  border-radius: 4px;
+}
+
+body[data-theme="oficina"] .btn-competition-option.btn-async-compact {
+  background: #f3f2f1 !important;
+  color: #323130 !important;
+  border: 1px solid #c8c6c4 !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+}
+
+body[data-theme="oficina"] .btn-competition-option.btn-async-compact:hover:not(:disabled) {
+  background: #edebe9 !important;
+  border-color: #8a8886 !important;
+}
+
+@media (max-width: 640px) {
+  .btn-competition-option.btn-featured-mode {
+    min-height: 78px !important;
+    padding: 0.75rem 0.85rem !important;
+  }
+
+  .btn-competition-option.btn-featured-mode .btn-text {
+    font-size: 1.02rem !important;
+  }
+
+  .featured-mode-sub {
+    font-size: 0.72rem;
+  }
+
+  body[data-theme="sensible"] .btn-competition-option.btn-featured-mode .btn-text {
+    font-size: 0.7rem !important;
   }
 }

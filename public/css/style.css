@@ -9210,62 +9210,99 @@ body[data-theme="oscuro"] .heatmap-legend {
    BOTÓN KO-FI EN TEMAS RETRO (PC FÚTBOL / SENSIBLE) Y OFICINA
    ========================================================= */
 body[data-theme="pcfutbol"] .kofi-pill-btn {
-  background: #c0c0c0;
-  color: #000080 !important;
-  border: 2px outset #ffffff !important;
+  background: linear-gradient(180deg, #ff5252 0%, #d92638 62%, #b91c1c 100%);
+  color: #ffffff !important;
+  border-top: 2px solid #ffe08a !important;
+  border-left: 2px solid #ffe08a !important;
+  border-right: 2px solid #5c0d14 !important;
+  border-bottom: 2px solid #5c0d14 !important;
   border-radius: 0 !important;
-  box-shadow: none !important;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.45) !important;
   font-family: 'VT323', monospace !important;
-  font-size: 1.05rem !important;
-  text-shadow: none !important;
+  font-size: 1.08rem !important;
+  letter-spacing: 0.02em;
+  text-shadow: 1px 1px 0 #550000 !important;
 }
 
 body[data-theme="pcfutbol"] .kofi-pill-btn:hover {
-  background: #d4d4d4;
-  transform: none;
+  background: linear-gradient(180deg, #ff6b35 0%, #ef4444 62%, #c81e1e 100%);
+  transform: translateY(-1px);
+  box-shadow: 2px 3px 0 rgba(0, 0, 0, 0.55) !important;
 }
 
 body[data-theme="pcfutbol"] .kofi-pill-btn:active {
-  border-style: inset !important;
+  border-top: 2px solid #5c0d14 !important;
+  border-left: 2px solid #5c0d14 !important;
+  border-right: 2px solid #ffe08a !important;
+  border-bottom: 2px solid #ffe08a !important;
   transform: none;
 }
 
 body[data-theme="pcfutbol"] .kofi-support-row {
-  border-top-color: #808080 !important;
+  background: #f5e6d8;
+  border: 2px dashed #b91c1c !important;
+  border-radius: 0;
+}
+
+body[data-theme="pcfutbol"] .kofi-support-note {
+  color: #7f1d1d;
 }
 
 body[data-theme="sensible"] .kofi-pill-btn {
-  background: #000000;
-  color: #ffcc00 !important;
+  background: linear-gradient(180deg, #ff4433 0%, #cc2200 100%);
+  color: #ffffff !important;
   border: 2px solid #ffcc00 !important;
   border-radius: 0 !important;
-  box-shadow: 3px 3px 0 #ffcc00 !important;
+  box-shadow: 3px 3px 0 #000000 !important;
   font-family: 'Press Start 2P', monospace !important;
-  font-size: 0.65rem !important;
-  text-shadow: none !important;
+  font-size: 0.62rem !important;
+  text-shadow: 1px 1px 0 #000000 !important;
 }
 
 body[data-theme="sensible"] .kofi-pill-btn:hover {
-  background: #ffcc00;
-  color: #000000 !important;
-  transform: translate(2px, 2px);
-  box-shadow: 1px 1px 0 #000000 !important;
+  background: linear-gradient(180deg, #ff6b35 0%, #e11d48 100%);
+  color: #fffbeb !important;
+  transform: translate(1px, 1px);
+  box-shadow: 2px 2px 0 #000000 !important;
+}
+
+body[data-theme="sensible"] .kofi-support-row {
+  background: #001144;
+  border: 2px dashed #ffcc00 !important;
+  border-radius: 0;
+}
+
+body[data-theme="sensible"] .kofi-support-note {
+  color: #ffff88;
 }
 
 body[data-theme="oficina"] .kofi-pill-btn {
-  background: #ffffff;
-  color: #1f1f1f !important;
-  border: 1px solid #d1d1d1 !important;
+  background: linear-gradient(135deg, #e74856 0%, #ea580c 100%);
+  color: #ffffff !important;
+  border: 1px solid #c4314b !important;
   border-radius: 4px !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
+  box-shadow: 0 2px 6px rgba(231, 72, 86, 0.28) !important;
   font-family: 'Segoe UI', sans-serif !important;
   font-size: 0.82rem !important;
+  font-weight: 700 !important;
+  text-shadow: none !important;
 }
 
 body[data-theme="oficina"] .kofi-pill-btn:hover {
-  background: #f5f5f5;
-  border-color: #8a8a8a !important;
+  background: linear-gradient(135deg, #d13438 0%, #c2410c 100%);
+  border-color: #a4262c !important;
+  box-shadow: 0 4px 10px rgba(231, 72, 86, 0.36) !important;
   transform: translateY(-1px);
+}
+
+body[data-theme="oficina"] .kofi-support-row {
+  background: #fdf3f4;
+  border: 1.5px dashed #e74856;
+  border-radius: 8px;
+}
+
+body[data-theme="oficina"] .kofi-support-note {
+  color: #8f1d2c;
 }
 
 /* =========================================================
@@ -10487,5 +10524,252 @@ body[data-theme="oficina"] .btn-competition-option.btn-async-compact:hover:not(:
 
   body[data-theme="sensible"] .btn-competition-option.btn-featured-mode .btn-text {
     font-size: 0.7rem !important;
+  }
+}
+
+/* =========================================================
+   BOTÓN KO-FI DESTACADO (CABECERA, FOOTER Y MODALES)
+   ========================================================= */
+.kofi-pill-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.38rem;
+  background: linear-gradient(135deg, #ff4f5a 0%, #ff6b35 55%, #f59e0b 100%);
+  color: #ffffff !important;
+  font-weight: 800;
+  text-decoration: none;
+  border: 2px solid #0f172a;
+  box-shadow: 0 3px 0 #7f1d1d, 0 6px 16px rgba(255, 79, 90, 0.38);
+  white-space: nowrap;
+}
+
+.kofi-pill-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 24%,
+    rgba(255, 255, 255, 0.36) 50%,
+    transparent 76%
+  );
+  transform: translateX(-140%);
+  animation: kofiSheen 5.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes kofiSheen {
+  0%, 76% {
+    transform: translateX(-140%);
+  }
+  96%, 100% {
+    transform: translateX(140%);
+  }
+}
+
+.kofi-cup {
+  display: inline-block;
+  line-height: 1;
+}
+
+.kofi-pill-btn:hover .kofi-cup {
+  animation: kofiCupWiggle 0.45s ease-in-out;
+}
+
+@keyframes kofiCupWiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-14deg); }
+  65% { transform: rotate(12deg); }
+}
+
+.kofi-header-btn {
+  height: 32px;
+  padding: 0 0.72rem;
+  font-size: 0.78rem;
+  flex-shrink: 0;
+}
+
+.kofi-label-short {
+  display: none;
+}
+
+.kofi-footer-btn {
+  font-size: 0.72rem !important;
+  padding: 0.16rem 0.65rem !important;
+}
+
+.kofi-support-row {
+  margin-top: 0.95rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 14px;
+  background: rgba(255, 94, 91, 0.1);
+  border: 2px dashed rgba(255, 94, 91, 0.45);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  text-align: center;
+}
+
+.kofi-support-note {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.25;
+  color: #9f1239;
+}
+
+.kofi-modal-cta {
+  padding: 0.62rem 1.25rem !important;
+  font-size: 0.92rem !important;
+  box-shadow: 0 4px 0 #7f1d1d, 0 10px 22px rgba(255, 79, 90, 0.42);
+  white-space: normal;
+  text-align: center;
+}
+
+/* Ajustes de contraste y tamaño por tema */
+body[data-theme="oscuro"] .kofi-pill-btn {
+  background: linear-gradient(135deg, #ff5e5b 0%, #f97316 100%);
+  border: 1.5px solid #fde047 !important;
+  box-shadow: 0 0 14px rgba(255, 94, 91, 0.55) !important;
+  color: #ffffff !important;
+}
+
+body[data-theme="oscuro"] .kofi-support-row {
+  background: rgba(255, 94, 91, 0.12);
+  border-color: rgba(253, 224, 71, 0.55);
+}
+
+body[data-theme="oscuro"] .kofi-support-note {
+  color: #fef08a;
+}
+
+body[data-theme="claro"] .kofi-pill-btn {
+  border: 1.5px solid #9f1239 !important;
+  box-shadow: 0 4px 14px rgba(255, 79, 90, 0.35) !important;
+}
+
+body[data-theme="claro"] .kofi-support-note {
+  color: #9f1239;
+}
+
+body[data-theme="pcfutbol"] .kofi-header-btn,
+body[data-theme="pcfutbol"] .kofi-footer-btn {
+  font-size: 0.98rem !important;
+  padding: 0 0.62rem !important;
+}
+
+body[data-theme="pcfutbol"] .kofi-footer-btn {
+  height: 22px;
+  line-height: 1;
+}
+
+body[data-theme="pcfutbol"] .kofi-modal-cta {
+  font-size: 1.25rem !important;
+  padding: 0.45rem 1.05rem !important;
+}
+
+body[data-theme="sensible"] .kofi-header-btn,
+body[data-theme="sensible"] .kofi-footer-btn {
+  font-family: 'VT323', monospace !important;
+  font-size: 1rem !important;
+  padding: 0 0.58rem !important;
+}
+
+body[data-theme="sensible"] .kofi-footer-btn {
+  height: 22px;
+  line-height: 1;
+}
+
+body[data-theme="sensible"] .kofi-modal-cta {
+  font-size: 0.62rem !important;
+  line-height: 1.45;
+  padding: 0.58rem 0.95rem !important;
+}
+
+body[data-theme="oficina"] .kofi-header-btn {
+  font-size: 0.78rem !important;
+  padding: 0 0.7rem !important;
+}
+
+body[data-theme="oficina"] .kofi-footer-btn {
+  font-size: 0.72rem !important;
+  padding: 0.14rem 0.62rem !important;
+}
+
+body[data-theme="oficina"] .kofi-modal-cta {
+  font-size: 0.88rem !important;
+  padding: 0.58rem 1.2rem !important;
+}
+
+@media (max-width: 640px) {
+  .kofi-label-full {
+    display: none;
+  }
+
+  .kofi-label-short {
+    display: inline;
+  }
+
+  .kofi-header-btn {
+    height: 30px;
+    padding: 0.2rem 0.48rem !important;
+    font-size: 0.7rem !important;
+    gap: 0.24rem;
+    flex-shrink: 0;
+  }
+
+  body[data-theme="pcfutbol"] .kofi-header-btn {
+    font-size: 0.92rem !important;
+    padding: 0 0.42rem !important;
+  }
+
+  body[data-theme="sensible"] .kofi-header-btn {
+    font-size: 0.92rem !important;
+    padding: 0 0.4rem !important;
+  }
+
+  body[data-theme="oficina"] .kofi-header-btn {
+    font-size: 0.7rem !important;
+    padding: 0.18rem 0.46rem !important;
+  }
+
+  .kofi-footer-btn {
+    font-size: 0.68rem !important;
+    padding: 0.16rem 0.52rem !important;
+  }
+
+  .kofi-modal-cta {
+    font-size: 0.82rem !important;
+    padding: 0.56rem 0.95rem !important;
+    width: 100%;
+  }
+}
+
+@media (max-width: 390px) {
+  .kofi-header-btn {
+    height: 28px;
+    padding: 0.16rem 0.4rem !important;
+    font-size: 0.66rem !important;
+  }
+
+  body[data-theme="pcfutbol"] .kofi-header-btn,
+  body[data-theme="sensible"] .kofi-header-btn {
+    font-size: 0.85rem !important;
+    padding: 0 0.34rem !important;
+  }
+
+  .header-actions {
+    gap: 0.22rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kofi-pill-btn::after,
+  .kofi-pill-btn:hover .kofi-cup {
+    animation: none !important;
   }
 }

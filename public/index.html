@@ -99,8 +99,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Montserrat:ital,wght@0,500;0,700;0,800;0,900;1,800&family=Press+Start+2P&family=Teko:wght@600;700&family=VT323&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=5.13">
-  <link rel="stylesheet" href="css/animations.css?v=5.13">
+  <link rel="stylesheet" href="css/style.css?v=5.14">
+  <link rel="stylesheet" href="css/animations.css?v=5.14">
 </head>
 <body data-ad-placeholders="hidden">
   <!-- Encabezado de la aplicación -->
@@ -111,6 +111,11 @@
     </div>
     <div class="header-actions">
       <div id="header-room-badge" class="header-room-badge hidden"></div>
+      <a href="https://ko-fi.com/legnatore" target="_blank" rel="noopener noreferrer" id="header-kofi-btn" class="kofi-pill-btn kofi-header-btn" title="¿Te gusta ¡PENALTAZO!? Invítame a un café en Ko-fi">
+        <span class="kofi-cup" aria-hidden="true">☕</span>
+        <span class="kofi-label-full">Invítame a un café</span>
+        <span class="kofi-label-short">Apoyar</span>
+      </a>
       <div class="theme-selector-wrapper">
         <select id="theme-select" class="theme-select" title="Cambiar tema visual" aria-label="Cambiar tema visual">
           <option value="pcfutbol">💾 PC Penaltazo 4.0</option>
@@ -829,8 +834,10 @@
         <div id="game-over-heatmap" class="game-over-heatmap"></div>
 
         <div class="kofi-support-row">
-          <a href="https://ko-fi.com/legnatore" target="_blank" rel="noopener noreferrer" class="kofi-pill-btn">
-            <span>☕</span> ¿Te mola el juego? Invítame a un café
+          <p class="kofi-support-note">❤️ ¡PENALTAZO! es 100 % gratis y sin anuncios</p>
+          <a href="https://ko-fi.com/legnatore" target="_blank" rel="noopener noreferrer" class="kofi-pill-btn kofi-modal-cta">
+            <span class="kofi-cup" aria-hidden="true">☕</span>
+            <span>¿Te lo has pasado bien? Invítame a un café</span>
           </a>
         </div>
       </div>
@@ -859,8 +866,10 @@
         </div>
 
         <div class="kofi-support-row">
-          <a href="https://ko-fi.com/legnatore" target="_blank" rel="noopener noreferrer" class="kofi-pill-btn">
-            <span>☕</span> ¿Lo habéis pasado bien? Invítame a un café
+          <p class="kofi-support-note">❤️ ¡PENALTAZO! es 100 % gratis y sin anuncios</p>
+          <a href="https://ko-fi.com/legnatore" target="_blank" rel="noopener noreferrer" class="kofi-pill-btn kofi-modal-cta">
+            <span class="kofi-cup" aria-hidden="true">☕</span>
+            <span>¿Gran torneo? Invítame a un café</span>
           </a>
         </div>
       </div>
@@ -1343,8 +1352,8 @@
       <div class="footer-credit-badge">
         ⚽ Creado por <strong>Legnatore</strong> (2026)
       </div>
-      <a href="https://ko-fi.com/legnatore" target="_blank" rel="noopener noreferrer" class="kofi-pill-btn kofi-footer-btn" title="Invítame a un café en Ko-fi">
-        <span>☕</span> Ko-fi
+      <a href="https://ko-fi.com/legnatore" target="_blank" rel="noopener noreferrer" class="kofi-pill-btn kofi-footer-btn" title="Apoya el desarrollo de ¡PENALTAZO! en Ko-fi">
+        <span class="kofi-cup" aria-hidden="true">☕</span> Invítame a un café
       </a>
       <a href="https://twitter.com/intent/tweet?text=%C2%A1Juega%20a%20PENALTAZO!%20Duelos%20de%20penaltis%20online%20gratis&url=https://penaltazo.cloud.run" target="_blank" rel="noopener noreferrer" class="footer-social-pill" title="Compartir en X / Twitter">
         <span>🐦</span> X
@@ -1384,15 +1393,15 @@
 
   <!-- Scripts: Socket.io primero, luego módulos -->
   <script src="/socket.io/socket.io.js"></script>
-  <script src="js/audio.js?v=5.13"></script>
-  <script src="js/ai-opponent.js?v=5.13"></script>
-  <script src="js/goal-grid.js?v=5.13"></script>
-  <script src="js/animation.js?v=5.13"></script>
-  <script src="js/scoreboard.js?v=5.13"></script>
-  <script src="js/kits.js?v=5.13"></script>
-  <script src="js/tournament.js?v=5.13"></script>
-  <script src="js/network.js?v=5.13"></script>
-  <script src="js/consent.js?v=5.13"></script>
-  <script src="js/main.js?v=5.13"></script>
+  <script src="js/audio.js?v=5.14"></script>
+  <script src="js/ai-opponent.js?v=5.14"></script>
+  <script src="js/goal-grid.js?v=5.14"></script>
+  <script src="js/animation.js?v=5.14"></script>
+  <script src="js/scoreboard.js?v=5.14"></script>
+  <script src="js/kits.js?v=5.14"></script>
+  <script src="js/tournament.js?v=5.14"></script>
+  <script src="js/network.js?v=5.14"></script>
+  <script src="js/consent.js?v=5.14"></script>
+  <script src="js/main.js?v=5.14"></script>
 </body>
 </html>

@@ -714,4 +714,16 @@ describe('Penaltazo - Pruebas automáticas', () => {
     assert.equal(mockWindow.gtagCalls.at(-1)[2].analytics_storage, 'denied');
     assert.equal(elements['cookie-consent-banner'].classList.contains('hidden'), false);
   });
+
+  test('Selector de tema siempre accesible en partida, con scroll y sobre modales', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'css', 'style.css'), 'utf8');
+    assert.ok(
+      !css.includes('body:has(#game-screen:not(.hidden)) .theme-selector-wrapper'),
+      'No debe ocultarse .theme-selector-wrapper durante la partida en móvil'
+    );
+    const headerMatch = css.match(/\.app-header\s*\{[^}]*\}/);
+    assert.ok(headerMatch, 'Debe existir la regla base .app-header');
+    assert.ok(headerMatch[0].includes('position: sticky;'), '.app-header debe usar position: sticky');
+    assert.ok(headerMatch[0].includes('z-index: 120;'), '.app-header debe usar z-index: 120 sobre .modal-overlay');
+  });
 });

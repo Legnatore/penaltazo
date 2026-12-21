@@ -1002,6 +1002,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const selectedTheme = VALID_THEMES.includes(themeSelect.value) ? themeSelect.value : 'pcfutbol';
       document.body.setAttribute('data-theme', selectedTheme);
       localStorage.setItem('penaltazo_theme', selectedTheme);
+      themeSelect.blur();
     });
   }
 

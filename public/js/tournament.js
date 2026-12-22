@@ -177,9 +177,10 @@ class TournamentView {
       const formatLabel = tournament.penaltiesPerPlayer === 0
         ? '🔥 Muerte Súbita directa'
         : `⚽ ${tournament.penaltiesPerPlayer || 5} Penaltis por jugador`;
+      const emptyLabel = emptySlots === 1 ? '1 hueco' : `${emptySlots} huecos`;
       this.slotsCountEl.innerHTML = `
         <strong>${humanCount}</strong> de <strong>${totalSlots}</strong> plazas cubiertas por humanos &bull; <strong>${formatLabel}</strong>
-        <span class="slots-sub">(${emptySlots} plazas se completarán automáticamente con IA al iniciar)</span>
+        <span class="slots-sub">(empezará automáticamente al llenarse, o pulsa empezar para completar ${emptyLabel} con IA)</span>
       `;
     }
 

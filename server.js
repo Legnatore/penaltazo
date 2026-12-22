@@ -632,6 +632,19 @@ io.on('connection', (socket) => {
       isHost
     });
 
+    const humanCount = result.tournament.participants.filter(p => !p.isBot).length;
+    if (result.tournament.status === 'lobby' && humanCount >= result.tournament.size) {
+      const startedTournament = tournamentManager.startTournament(cleanId);
+      if (startedTournament) {
+        io.to(cleanId).emit('tournament_started', {
+          ...tournamentManager.sanitizeTournament(startedTournament),
+          autoStarted: true
+        });
+        runBotMatchesSimulation(startedTournament);
+        return;
+      }
+    }
+
     io.to(cleanId).emit('tournament_updated', tournamentManager.sanitizeTournament(result.tournament));
   });
 

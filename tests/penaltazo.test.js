@@ -726,4 +726,68 @@ describe('Penaltazo - Pruebas automáticas', () => {
     assert.ok(headerMatch[0].includes('position: sticky;'), '.app-header debe usar position: sticky');
     assert.ok(headerMatch[0].includes('z-index: 120;'), '.app-header debe usar z-index: 120 sobre .modal-overlay');
   });
+
+  test('Torneo: inicio automático al completarse todas las plazas con jugadores humanos', async () => {
+    const p1 = await connectClient();
+    const p2 = await connectClient();
+    const p3 = await connectClient();
+    const p4 = await connectClient();
+    const p5 = await connectClient();
+
+    let earlyStart = false;
+    p1.on('tournament_started', () => { earlyStart = true; });
+
+    const createdP = waitForEvent(p1, 'tournament_joined');
+    p1.emit('create_tournament', {
+      size: 4,
+      name: 'Copa Full',
+      playerName: 'Uno',
+      penaltiesPerPlayer: 3,
+      clientId: 'cid_auto_1'
+    });
+    const created = await createdP;
+    const tId = created.tournament.id;
+
+    // Entran jugadores 2 y 3 -> el torneo debe seguir en lobby
+    const j2P = waitForEvent(p2, 'tournament_joined');
+    p2.emit('join_tournament', { tournamentId: tId, playerName: 'Dos', clientId: 'cid_auto_2' });
+    await j2P;
+
+    const j3P = waitForEvent(p3, 'tournament_joined');
+    p3.emit('join_tournament', { tournamentId: tId, playerName: 'Tres', clientId: 'cid_auto_3' });
+    await j3P;
+
+    await delay(50);
+    assert.equal(earlyStart, false, 'No debe arrancar antes de llenarse las 4 plazas');
+    assert.equal(tournamentManager.getTournament(tId).status, 'lobby');
+
+    // Entra jugador 4 -> se llenan las 4 plazas y los 4 reciben tournament_started automáticamente
+    const s1P = waitForEvent(p1, 'tournament_started');
+    const s2P = waitForEvent(p2, 'tournament_started');
+    const s3P = waitForEvent(p3, 'tournament_started');
+    const j4P = waitForEvent(p4, 'tournament_joined');
+    const s4P = waitForEvent(p4, 'tournament_started');
+
+    p4.emit('join_tournament', { tournamentId: tId, playerName: 'Cuatro', clientId: 'cid_auto_4' });
+
+    const [joined4, started1, started2, started3, started4] = await Promise.all([j4P, s1P, s2P, s3P, s4P]);
+    assert.equal(joined4.tournament.id, tId);
+
+    for (const started of [started1, started2, started3, started4]) {
+      assert.equal(started.id, tId);
+      assert.equal(started.status, 'in_progress');
+      assert.equal(started.autoStarted, true);
+      assert.equal(started.participants.length, 4);
+      assert.equal(started.participants.filter((p) => p.isBot).length, 0, 'No debe añadir bots cuando se llena con humanos');
+      assert.equal(new Set(started.participants.map((p) => p.kitKey)).size, 4, 'Los 4 humanos deben conservar camisetas únicas');
+      assert.equal(started.bracket[0].matches.length, 2);
+      assert.ok(started.bracket[0].matches.every((m) => m.status === 'ready'));
+    }
+
+    // Un 5.º jugador intentando entrar debe ser rechazado
+    const err5P = waitForEvent(p5, 'tournament_error');
+    p5.emit('join_tournament', { tournamentId: tId, playerName: 'Cinco', clientId: 'cid_auto_5' });
+    const err5 = await err5P;
+    assert.ok(err5.message.includes('comenzado') || err5.message.includes('completo'));
+  });
 });

@@ -1534,9 +1534,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
   network.on('tournament_started', (tournament) => {
     activeTournament = tournament;
+    if (tournamentView && tournamentView.shareModal) {
+      tournamentView.shareModal.classList.add('hidden');
+    }
     showScreen(tournamentBracketScreen);
     tournamentView.renderBracket(tournament, myUserId, network.clientId, getCurrentPlayerName());
-    showToast('⚽ ¡El torneo ha comenzado! Revisa tu emparejamiento.');
+    showToast(
+      tournament && tournament.autoStarted
+        ? '🏆 ¡Plazas completas! El torneo ha comenzado automáticamente.'
+        : '⚽ ¡El torneo ha comenzado! Revisa tu emparejamiento.'
+    );
   });
 
   network.on('tournament_match_finished', ({ tournament, matchId, winner, scores, tournamentCompleted }) => {

@@ -51,7 +51,7 @@ body {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  overflow-x: hidden;
+  overflow-x: clip;
   user-select: none;
 }
 
@@ -59,6 +59,8 @@ body {
    ENCABEZADO DEPORTIVO ESTILO TV / ARCADE
    ========================================================= */
 .app-header {
+  position: sticky;
+  top: 0;
   min-height: 64px;
   height: auto;
   background: linear-gradient(90deg, #0369a1 0%, #0284c7 50%, #0369a1 100%);
@@ -72,7 +74,7 @@ body {
   padding: 0.4rem 1.2rem;
   width: 100%;
   max-width: 100vw;
-  z-index: 50;
+  z-index: 120;
 }
 
 .header-logo {
@@ -2005,16 +2007,6 @@ body:has(#game-screen:not(.hidden)) .app-footer {
   border-radius: 0 0 6px 6px;
 }
 
-.keeper-jersey-number {
-  font-family: 'Teko', sans-serif;
-  font-size: 1.45rem;
-  font-weight: 700;
-  color: #ffffff;
-  line-height: 1;
-  margin-top: 3px;
-  text-shadow: 0 1px 2px #0f172a;
-}
-
 .keeper-arm {
   position: absolute;
   top: 4px;
@@ -2236,7 +2228,7 @@ body:has(#game-screen:not(.hidden)) .app-footer {
   position: relative;
   width: 38px;
   height: 40px;
-  background: linear-gradient(135deg, var(--shooter-primary, #ef4444) 0%, var(--shooter-secondary, #b91c1c) 100%);
+  background: var(--shooter-pattern, linear-gradient(135deg, var(--shooter-primary, #ef4444) 0%, var(--shooter-secondary, #b91c1c) 100%));
   border-radius: 8px 8px 4px 4px;
   margin-top: -2px;
   display: flex;
@@ -2256,22 +2248,12 @@ body:has(#game-screen:not(.hidden)) .app-footer {
   border-radius: 0 0 5px 5px;
 }
 
-.shooter-jersey-number {
-  font-family: 'Teko', sans-serif;
-  font-size: 1.4rem;
-  font-weight: 700;
-  color: var(--shooter-num-color, #ffffff);
-  line-height: 1;
-  margin-top: 2px;
-  text-shadow: 0 1px 2px #0f172a;
-}
-
 .shooter-arm {
   position: absolute;
   top: 4px;
   width: 28px;
   height: 9px;
-  background: var(--shooter-primary, #ef4444);
+  background: var(--shooter-sleeves, var(--shooter-primary, #ef4444));
   border: 1.5px solid #0f172a;
   border-radius: 5px;
   display: flex;
@@ -2343,7 +2325,7 @@ body:has(#game-screen:not(.hidden)) .app-footer {
 .shooter-sock {
   width: 9px;
   height: 16px;
-  background: var(--shooter-primary, #ef4444);
+  background: linear-gradient(180deg, var(--shooter-sock-top, #ffffff) 0%, var(--shooter-sock-top, #ffffff) 35%, var(--shooter-sock-main, var(--shooter-primary, #ef4444)) 35%, var(--shooter-sock-main, var(--shooter-primary, #ef4444)) 100%);
   border: 1px solid #0f172a;
   border-radius: 2px;
 }
@@ -2643,7 +2625,7 @@ body:has(#game-screen:not(.hidden)) .app-footer {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1.5rem;
+  padding: 4rem 1.25rem 1.25rem;
   z-index: 100;
   animation: fadeIn 0.3s ease;
 }
@@ -2658,8 +2640,8 @@ body:has(#game-screen:not(.hidden)) .app-footer {
   max-width: 490px;
   text-align: center;
   box-shadow: var(--shadow-main);
-  max-height: 92vh;
-  max-height: 92dvh;
+  max-height: calc(100vh - 5.25rem);
+  max-height: calc(100dvh - 5.25rem);
   overflow-y: auto;
 }
 
@@ -3606,7 +3588,7 @@ body:has(#game-screen:not(.hidden)) .app-footer {
   body {
     min-height: 100dvh;
     max-width: 100vw;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   .app-container {
@@ -3648,7 +3630,6 @@ body:has(#game-screen:not(.hidden)) .app-footer {
     white-space: nowrap;
   }
 
-  .kit-select,
   .theme-select {
     font-size: 0.74rem;
     padding: 0.25rem 0.45rem;
@@ -3656,9 +3637,7 @@ body:has(#game-screen:not(.hidden)) .app-footer {
     max-width: 85px;
   }
 
-  /* Durante la partida en móvil, ocultar selectores secundarios para máxima limpieza y evitar desbordamiento */
-  body:has(#game-screen:not(.hidden)) .kit-selector-wrapper,
-  body:has(#game-screen:not(.hidden)) .theme-selector-wrapper,
+  /* Durante la partida en móvil, ocultar solo la insignia de sala para mantener el selector de tema siempre visible en 1 fila */
   body:has(#game-screen:not(.hidden)) .header-room-badge {
     display: none !important;
   }
@@ -3699,7 +3678,9 @@ body:has(#game-screen:not(.hidden)) .app-footer {
   }
 
   .lobby-hero h1 {
-    font-size: 2.7rem;
+    font-size: clamp(1.85rem, 8.8vw, 2.5rem);
+    max-width: 100%;
+    overflow-wrap: break-word;
   }
 
   .hero-subtitle {
@@ -3724,12 +3705,20 @@ body:has(#game-screen:not(.hidden)) .app-footer {
   /* Selector de penaltis / tamaño de torneo */
   .size-selector-grid {
     gap: 0.45rem;
+    align-items: stretch;
+  }
+
+  .size-option {
+    display: flex;
   }
 
   .size-card {
     padding: 0.6rem 0.25rem;
     border-radius: 12px;
     border-width: 2.5px;
+    width: 100%;
+    height: 100%;
+    justify-content: center;
   }
 
   .size-num {
@@ -3930,7 +3919,7 @@ body:has(#game-screen:not(.hidden)) .app-footer {
     gap: 0.2rem !important;
     width: 100% !important;
     min-width: 0 !important;
-    overflow: visible !important;
+    overflow: hidden !important;
   }
 
   .team-p2 .team-header {
@@ -3938,13 +3927,19 @@ body:has(#game-screen:not(.hidden)) .app-footer {
     justify-content: flex-start !important;
   }
 
+  .team-header .kit-mini-jersey,
+  .team-header .role-badge {
+    flex-shrink: 0 !important;
+  }
+
   .team-name {
     font-size: 0.78rem !important;
     font-weight: 800 !important;
     white-space: nowrap !important;
-    max-width: none !important;
-    overflow: visible !important;
-    text-overflow: clip !important;
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
     letter-spacing: -0.2px !important;
   }
 
@@ -4176,6 +4171,7 @@ body:has(#game-screen:not(.hidden)) .app-footer {
   }
 
   .toast {
+    bottom: calc(96px + env(safe-area-inset-bottom, 0px));
     width: 92%;
     text-align: center;
     font-size: 0.85rem;
@@ -4927,6 +4923,14 @@ body[data-theme="pcfutbol"] .code-label {
   color: #ffcc00;
 }
 
+body[data-theme="pcfutbol"] .slots-sub {
+  color: #86efac;
+}
+
+body[data-theme="pcfutbol"] .meta-label {
+  color: #cbd5e1;
+}
+
 body[data-theme="pcfutbol"] .size-card,
 body[data-theme="pcfutbol"] .tourney-participant-slot,
 body[data-theme="pcfutbol"] .match-row,
@@ -5410,1184 +5414,33 @@ body[data-theme="sensible"] .selected-zone-label {
   line-height: 1.4;
 }
 
-
 /* =========================================================
    TEMA 6: SUPER FÚTBOL 16-BIT (ARCADE CONSOLA 90S)
    ========================================================= */
-body[data-theme="supersoccer"] {
-  font-family: 'Montserrat', sans-serif;
-  background-color: #0b4f24;
-  background-image:
-    linear-gradient(rgba(0, 0, 0, 0.22) 2px, transparent 2px),
-    linear-gradient(90deg, rgba(0, 0, 0, 0.22) 2px, transparent 2px);
-  background-size: 16px 16px;
-  color: #111827;
-}
-
-body[data-theme="supersoccer"] .app-header {
-  background: linear-gradient(90deg, #1b265b 0%, #2b3b8f 50%, #1b265b 100%);
-  border-bottom: 3px solid #ffcc00;
-  box-shadow: 0 4px 0 #0f172a;
-}
-
-body[data-theme="supersoccer"] .header-logo {
-  color: #ffcc00;
-  text-shadow: 3px 3px 0 #e60039;
-  letter-spacing: 2px;
-}
-
-body[data-theme="supersoccer"] .logo-text span {
-  color: #ffffff;
-}
-
-body[data-theme="supersoccer"] .theme-select,
-body[data-theme="supersoccer"] .icon-btn,
-body[data-theme="supersoccer"] .header-room-badge {
-  background: #d8dce8;
-  color: #1a2350;
-  border: 2px solid #1a2350;
-  border-radius: 6px !important;
-  box-shadow: 2px 2px 0 #0b112c;
-  font-weight: 700;
-}
-
-body[data-theme="supersoccer"] .lobby-card,
-body[data-theme="supersoccer"] .waiting-card,
-body[data-theme="supersoccer"] .tourney-lobby-card,
-body[data-theme="supersoccer"] .modal-card,
-body[data-theme="supersoccer"] .scoreboard-bar,
-body[data-theme="supersoccer"] .instruction-banner,
-body[data-theme="supersoccer"] .bracket-top-bar,
-body[data-theme="supersoccer"] .bracket-scroll-container,
-body[data-theme="supersoccer"] .bracket-match-card,
-body[data-theme="supersoccer"] .room-share-modal-card,
-body[data-theme="supersoccer"] .seo-guide-card {
-  background: #d8dce8;
-  color: #1a2350;
-  border: 3px solid #1a2350;
-  border-radius: 8px !important;
-  box-shadow: 6px 6px 0 #0b112c, inset 1px 1px 0 #ffffff;
-}
-
-body[data-theme="supersoccer"] .lobby-card::before {
-  height: 6px;
-  background: repeating-linear-gradient(90deg, #ffcc00 0px, #ffcc00 20px, #e60039 20px, #e60039 40px, #2b4bf2 40px, #2b4bf2 60px);
-}
-
-body[data-theme="supersoccer"] .lobby-hero {
-  background: linear-gradient(135deg, #25337a 0%, #161e47 100%);
-  border: 3px solid #ffcc00;
-  box-shadow: 3px 3px 0 #0b112c;
-  border-radius: 6px !important;
-  color: #ffffff;
-}
-
-body[data-theme="supersoccer"] .lobby-hero h1 {
-  color: #ffcc00;
-  text-shadow: 3px 3px 0 #e60039;
-}
-
-body[data-theme="supersoccer"] .hero-subtitle {
-  color: #7dd3fc;
-  font-weight: 700;
-}
-
-body[data-theme="supersoccer"] .input-group input,
-body[data-theme="supersoccer"] .join-box input,
-body[data-theme="supersoccer"] .link-copy-row input,
-body[data-theme="supersoccer"] .ai-personality-select {
-  background: #ffffff;
-  color: #1a2350;
-  border: 2px solid #1a2350;
-  border-radius: 6px !important;
-  box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.15);
-  font-weight: 600;
-}
-
-body[data-theme="supersoccer"] .size-card,
-body[data-theme="supersoccer"] .meta-box,
-body[data-theme="supersoccer"] .rules-card,
-body[data-theme="supersoccer"] .ai-practice-box {
-  background: #c3c8dc;
-  border: 2px solid #1a2350;
-  border-radius: 6px !important;
-  box-shadow: 2px 2px 0 #0b112c;
-  color: #1a2350;
-}
-
-body[data-theme="supersoccer"] .size-option input:checked + .size-card {
-  background: #ffcc00;
-  border-color: #1a2350;
-  box-shadow: 3px 3px 0 #1a2350;
-}
-
-body[data-theme="supersoccer"] .btn-primary {
-  background: #ffcc00;
-  color: #1a2350;
-  border: 3px solid #1a2350;
-  box-shadow: 3px 3px 0 #1a2350;
-  font-weight: 800;
-}
-
-body[data-theme="supersoccer"] .btn-tournament {
-  background: #e60039;
-  color: #ffffff;
-  border: 3px solid #1a2350;
-  box-shadow: 3px 3px 0 #1a2350;
-}
-
-body[data-theme="supersoccer"] .btn-async-challenge {
-  background: #2b4bf2;
-  color: #ffffff;
-  border: 3px solid #1a2350;
-  box-shadow: 3px 3px 0 #1a2350;
-}
-
-body[data-theme="supersoccer"] .btn-secondary,
-body[data-theme="supersoccer"] #play-ai-btn {
-  background: #1a2350;
-  color: #ffcc00;
-  border: 2px solid #ffcc00;
-  box-shadow: 2px 2px 0 #0b112c;
-  font-weight: 800;
-}
-
-body[data-theme="supersoccer"] .stadium-arena {
-  background: #063818;
-  border: 3px solid #1a2350;
-  box-shadow: 0 6px 0 #0b112c;
-  border-radius: 12px;
-}
-
-body[data-theme="supersoccer"] .pitch-turf {
-  background: repeating-linear-gradient(180deg, #097d30 0px, #097d30 24px, #0ba03e 24px, #0ba03e 48px);
-}
-
-body[data-theme="supersoccer"] .goal-frame {
-  border-color: #ffffff;
-  filter: drop-shadow(0 4px 0 #1a2350);
-}
-
-body[data-theme="supersoccer"] .selected-zone-label {
-  background: #ffcc00;
-  color: #1a2350;
-  border: 2px solid #1a2350;
-  box-shadow: 3px 3px 0 #1a2350;
-  font-weight: 800;
-}
-
-body[data-theme="supersoccer"] .footer-social-pill {
-  background: #1a2350;
-  color: #ffcc00;
-  border-color: #ffcc00;
-}
-
 
 /* =========================================================
    TEMA 7: CAMPEONES DEL ANIME (SHONEN MANGA DE FÚTBOL)
    ========================================================= */
-body[data-theme="campeones"] {
-  font-family: 'Fredoka', 'Montserrat', sans-serif;
-  background-color: #0284c7;
-  background-image:
-    radial-gradient(circle at 50% 15%, #38bdf8 0%, #0284c7 55%, #0369a1 100%),
-    repeating-radial-gradient(circle at 50% 15%, transparent 0, transparent 40px, rgba(255, 255, 255, 0.05) 40px, rgba(255, 255, 255, 0.05) 80px);
-  color: #0f172a;
-}
-
-body[data-theme="campeones"] .app-header {
-  background: linear-gradient(90deg, #0369a1 0%, #0284c7 50%, #38bdf8 100%);
-  border-bottom: 4px solid #0f172a;
-  box-shadow: 0 4px 0 #0f172a;
-}
-
-body[data-theme="campeones"] .header-logo {
-  color: #ffffff;
-  text-shadow: 3px 3px 0 #ea580c, 5px 5px 0 #0f172a;
-  letter-spacing: 2px;
-}
-
-body[data-theme="campeones"] .logo-text span {
-  color: #facc15;
-  text-shadow: 3px 3px 0 #0f172a;
-}
-
-body[data-theme="campeones"] .theme-select,
-body[data-theme="campeones"] .icon-btn,
-body[data-theme="campeones"] .header-room-badge {
-  background: #ffffff;
-  color: #0f172a;
-  border: 3px solid #0f172a;
-  border-radius: 12px !important;
-  box-shadow: 3px 3px 0 #0f172a;
-  font-weight: 800;
-}
-
-body[data-theme="campeones"] .lobby-card,
-body[data-theme="campeones"] .waiting-card,
-body[data-theme="campeones"] .tourney-lobby-card,
-body[data-theme="campeones"] .modal-card,
-body[data-theme="campeones"] .scoreboard-bar,
-body[data-theme="campeones"] .instruction-banner,
-body[data-theme="campeones"] .bracket-top-bar,
-body[data-theme="campeones"] .bracket-scroll-container,
-body[data-theme="campeones"] .bracket-match-card,
-body[data-theme="campeones"] .room-share-modal-card,
-body[data-theme="campeones"] .seo-guide-card {
-  background: #ffffff;
-  color: #0f172a;
-  border: 4px solid #0f172a;
-  border-radius: 18px !important;
-  box-shadow: 6px 6px 0 #0f172a;
-}
-
-body[data-theme="campeones"] .lobby-card::before {
-  height: 8px;
-  background: repeating-linear-gradient(90deg, #ea580c 0px, #ea580c 25px, #facc15 25px, #facc15 50px, #0284c7 50px, #0284c7 75px);
-}
-
-body[data-theme="campeones"] .lobby-hero {
-  background: linear-gradient(135deg, #ea580c 0%, #f97316 45%, #facc15 100%);
-  border: 3px solid #0f172a;
-  box-shadow: 4px 4px 0 #0f172a;
-  border-radius: 14px !important;
-  color: #ffffff;
-}
-
-body[data-theme="campeones"] .lobby-hero h1 {
-  color: #ffffff;
-  text-shadow: 3px 3px 0 #0f172a, -2px -2px 0 #ea580c;
-  letter-spacing: 3px;
-}
-
-body[data-theme="campeones"] .hero-subtitle {
-  color: #ffffff;
-  font-weight: 800;
-  text-shadow: 1px 1px 0 #0f172a;
-}
-
-body[data-theme="campeones"] .input-group input,
-body[data-theme="campeones"] .join-box input,
-body[data-theme="campeones"] .link-copy-row input,
-body[data-theme="campeones"] .ai-personality-select {
-  background: #f8fafc;
-  color: #0f172a;
-  border: 3px solid #0f172a;
-  border-radius: 10px !important;
-  box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.08);
-  font-weight: 700;
-}
-
-body[data-theme="campeones"] .size-card,
-body[data-theme="campeones"] .meta-box,
-body[data-theme="campeones"] .rules-card,
-body[data-theme="campeones"] .ai-practice-box {
-  background: #f0f9ff;
-  border: 3px solid #0f172a;
-  border-radius: 12px !important;
-  box-shadow: 3px 3px 0 #0f172a;
-  color: #0f172a;
-}
-
-body[data-theme="campeones"] .size-option input:checked + .size-card {
-  background: #facc15;
-  border-color: #0f172a;
-  box-shadow: 4px 4px 0 #0f172a;
-}
-
-body[data-theme="campeones"] .btn-primary {
-  background: #f97316;
-  color: #ffffff;
-  border: 3px solid #0f172a;
-  box-shadow: 4px 4px 0 #0f172a;
-  font-weight: 800;
-}
-
-body[data-theme="campeones"] .btn-tournament {
-  background: #facc15;
-  color: #0f172a;
-  border: 3px solid #0f172a;
-  box-shadow: 4px 4px 0 #0f172a;
-  font-weight: 800;
-}
-
-body[data-theme="campeones"] .btn-async-challenge {
-  background: #0284c7;
-  color: #ffffff;
-  border: 3px solid #0f172a;
-  box-shadow: 4px 4px 0 #0f172a;
-  font-weight: 800;
-}
-
-body[data-theme="campeones"] .btn-secondary,
-body[data-theme="campeones"] #play-ai-btn {
-  background: #0f172a;
-  color: #facc15;
-  border: 3px solid #0f172a;
-  box-shadow: 3px 3px 0 #0f172a;
-  font-weight: 800;
-}
-
-body[data-theme="campeones"] .stadium-arena {
-  background: radial-gradient(circle at 50% 20%, #38bdf8 0%, #0284c7 70%);
-  border: 4px solid #0f172a;
-  box-shadow: 0 8px 0 #0f172a;
-  border-radius: 20px;
-}
-
-body[data-theme="campeones"] .pitch-turf {
-  background: repeating-linear-gradient(175deg, #16a34a 0px, #16a34a 28px, #22c55e 28px, #22c55e 56px);
-}
-
-body[data-theme="campeones"] .goal-frame {
-  border-color: #ffffff;
-  filter: drop-shadow(0 5px 0 #0f172a);
-}
-
-body[data-theme="campeones"] .selected-zone-label {
-  background: #facc15;
-  color: #0f172a;
-  border: 3px solid #0f172a;
-  box-shadow: 4px 4px 0 #0f172a;
-  font-weight: 900;
-}
-
-body[data-theme="campeones"] .footer-social-pill {
-  background: #0f172a;
-  color: #facc15;
-  border-color: #0f172a;
-}
-
 
 /* =========================================================
    TEMA 8: COPA MUNDIAL DE SELECCIONES (GRAN CITA INTERNACIONAL)
    ========================================================= */
-body[data-theme="mundial"] {
-  font-family: 'Montserrat', sans-serif;
-  background-color: #062315;
-  background-image:
-    radial-gradient(circle at 50% 12%, #0e4d2d 0%, #062315 70%),
-    linear-gradient(rgba(234, 179, 8, 0.04) 1px, transparent 1px);
-  color: #f8fafc;
-}
-
-body[data-theme="mundial"] .app-header {
-  background: linear-gradient(90deg, #04190f 0%, #0d3822 50%, #04190f 100%);
-  border-bottom: 3px solid #eab308;
-  box-shadow: 0 4px 20px rgba(234, 179, 8, 0.25);
-}
-
-body[data-theme="mundial"] .header-logo {
-  color: #facc15;
-  text-shadow: 0 2px 10px rgba(250, 204, 21, 0.5);
-  letter-spacing: 2px;
-}
-
-body[data-theme="mundial"] .logo-text span {
-  color: #ffffff;
-}
-
-body[data-theme="mundial"] .theme-select,
-body[data-theme="mundial"] .icon-btn,
-body[data-theme="mundial"] .header-room-badge {
-  background: #092e1d;
-  color: #facc15;
-  border: 2px solid #ca8a04;
-  border-radius: 10px !important;
-  box-shadow: 0 3px 0 #02120a;
-}
-
-body[data-theme="mundial"] .lobby-card,
-body[data-theme="mundial"] .waiting-card,
-body[data-theme="mundial"] .tourney-lobby-card,
-body[data-theme="mundial"] .modal-card,
-body[data-theme="mundial"] .scoreboard-bar,
-body[data-theme="mundial"] .instruction-banner,
-body[data-theme="mundial"] .bracket-top-bar,
-body[data-theme="mundial"] .bracket-scroll-container,
-body[data-theme="mundial"] .bracket-match-card,
-body[data-theme="mundial"] .room-share-modal-card,
-body[data-theme="mundial"] .seo-guide-card {
-  background: #082d1c;
-  color: #f8fafc;
-  border: 2px solid #ca8a04;
-  border-radius: 16px !important;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(254, 240, 138, 0.2);
-}
-
-body[data-theme="mundial"] .lobby-card::before {
-  height: 6px;
-  background: linear-gradient(90deg, #ca8a04 0%, #facc15 50%, #ca8a04 100%);
-}
-
-body[data-theme="mundial"] .lobby-hero {
-  background: linear-gradient(135deg, #713f12 0%, #a16207 45%, #ca8a04 80%, #eab308 100%);
-  border: 2px solid #fef08a;
-  box-shadow: 0 4px 15px rgba(202, 138, 4, 0.4);
-  border-radius: 12px !important;
-  color: #042013;
-}
-
-body[data-theme="mundial"] .lobby-hero h1 {
-  color: #052617;
-  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.5);
-}
-
-body[data-theme="mundial"] .hero-subtitle {
-  color: #021a0f;
-  font-weight: 700;
-}
-
-body[data-theme="mundial"] .input-group input,
-body[data-theme="mundial"] .join-box input,
-body[data-theme="mundial"] .link-copy-row input,
-body[data-theme="mundial"] .ai-personality-select {
-  background: #04190f;
-  color: #fef08a;
-  border: 2px solid #ca8a04;
-  border-radius: 9px !important;
-  font-weight: 600;
-}
-
-body[data-theme="mundial"] .size-card,
-body[data-theme="mundial"] .meta-box,
-body[data-theme="mundial"] .rules-card,
-body[data-theme="mundial"] .ai-practice-box {
-  background: #051e13;
-  border: 2px solid #a16207;
-  border-radius: 10px !important;
-  color: #f8fafc;
-}
-
-body[data-theme="mundial"] .size-option input:checked + .size-card {
-  background: #a16207;
-  border-color: #facc15;
-  box-shadow: 0 0 12px rgba(250, 204, 21, 0.4);
-}
-
-body[data-theme="mundial"] .btn-primary {
-  background: linear-gradient(180deg, #facc15 0%, #ca8a04 100%);
-  color: #042013;
-  border: 2px solid #fef08a;
-  font-weight: 800;
-  box-shadow: 0 4px 12px rgba(202, 138, 4, 0.4);
-}
-
-body[data-theme="mundial"] .btn-tournament {
-  background: linear-gradient(180deg, #9f1239 0%, #881337 100%);
-  color: #fef08a;
-  border: 2px solid #f43f5e;
-}
-
-body[data-theme="mundial"] .btn-async-challenge {
-  background: linear-gradient(180deg, #059669 0%, #047857 100%);
-  color: #ffffff;
-  border: 2px solid #34d399;
-}
-
-body[data-theme="mundial"] .btn-secondary,
-body[data-theme="mundial"] #play-ai-btn {
-  background: #04190f;
-  color: #facc15;
-  border: 2px solid #eab308;
-}
-
-body[data-theme="mundial"] .stadium-arena {
-  background: radial-gradient(circle at 50% 25%, #0f4528 0%, #041a0e 75%);
-  border: 3px solid #ca8a04;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
-  border-radius: 16px;
-}
-
-body[data-theme="mundial"] .pitch-turf {
-  background: repeating-linear-gradient(180deg, #0d5c32 0px, #0d5c32 26px, #0f6c3a 26px, #0f6c3a 52px);
-}
-
-body[data-theme="mundial"] .goal-frame {
-  border-color: #fef08a;
-  filter: drop-shadow(0 4px 10px rgba(234, 179, 8, 0.4));
-}
-
-body[data-theme="mundial"] .selected-zone-label {
-  background: #eab308;
-  color: #042013;
-  border: 2px solid #fef08a;
-  box-shadow: 0 4px 12px rgba(234, 179, 8, 0.4);
-  font-weight: 900;
-}
-
-body[data-theme="mundial"] .footer-social-pill {
-  background: #092e1d;
-  color: #facc15;
-  border-color: #ca8a04;
-}
-
 
 /* =========================================================
    TEMA 9: NOCHES DE ESTRELLAS EUROPEAS (GALA NOCTURNA)
    ========================================================= */
-body[data-theme="champions"] {
-  font-family: 'Montserrat', sans-serif;
-  background-color: #020719;
-  background-image:
-    radial-gradient(circle at 50% 20%, #0d1e57 0%, #040a24 60%, #010412 100%),
-    radial-gradient(1px 1px at 20% 30%, #ffffff 100%, transparent),
-    radial-gradient(1px 1px at 80% 40%, #ffffff 100%, transparent),
-    radial-gradient(1px 1px at 40% 70%, #ffffff 100%, transparent);
-  background-size: 100% 100%, 120px 120px, 160px 160px, 200px 200px;
-  color: #f1f5f9;
-}
-
-body[data-theme="champions"] .app-header {
-  background: linear-gradient(90deg, #020617 0%, #0a1b4d 50%, #020617 100%);
-  border-bottom: 2px solid #38bdf8;
-  box-shadow: 0 4px 25px rgba(56, 189, 248, 0.25);
-}
-
-body[data-theme="champions"] .header-logo {
-  color: #ffffff;
-  text-shadow: 0 0 15px rgba(56, 189, 248, 0.9);
-  letter-spacing: 2px;
-}
-
-body[data-theme="champions"] .logo-text span {
-  color: #38bdf8;
-  text-shadow: 0 0 12px rgba(56, 189, 248, 0.8);
-}
-
-body[data-theme="champions"] .theme-select,
-body[data-theme="champions"] .icon-btn,
-body[data-theme="champions"] .header-room-badge {
-  background: #08173d;
-  color: #38bdf8;
-  border: 1.5px solid #38bdf8;
-  border-radius: 10px !important;
-  box-shadow: 0 0 10px rgba(56, 189, 248, 0.2);
-}
-
-body[data-theme="champions"] .lobby-card,
-body[data-theme="champions"] .waiting-card,
-body[data-theme="champions"] .tourney-lobby-card,
-body[data-theme="champions"] .modal-card,
-body[data-theme="champions"] .scoreboard-bar,
-body[data-theme="champions"] .instruction-banner,
-body[data-theme="champions"] .bracket-top-bar,
-body[data-theme="champions"] .bracket-scroll-container,
-body[data-theme="champions"] .bracket-match-card,
-body[data-theme="champions"] .room-share-modal-card,
-body[data-theme="champions"] .seo-guide-card {
-  background: rgba(8, 20, 56, 0.92);
-  color: #f1f5f9;
-  border: 2px solid rgba(56, 189, 248, 0.45);
-  border-radius: 16px !important;
-  box-shadow: 0 12px 35px rgba(2, 6, 23, 0.8), 0 0 18px rgba(14, 165, 233, 0.15);
-}
-
-body[data-theme="champions"] .lobby-card::before {
-  height: 6px;
-  background: linear-gradient(90deg, #0284c7 0%, #38bdf8 50%, #e0f2fe 100%);
-}
-
-body[data-theme="champions"] .lobby-hero {
-  background: linear-gradient(135deg, #071747 0%, #0c2b7a 50%, #0284c7 100%);
-  border: 2px solid #38bdf8;
-  box-shadow: 0 0 20px rgba(56, 189, 248, 0.35);
-  border-radius: 12px !important;
-  color: #ffffff;
-}
-
-body[data-theme="champions"] .lobby-hero h1 {
-  color: #ffffff;
-  text-shadow: 0 0 15px rgba(56, 189, 248, 0.8);
-}
-
-body[data-theme="champions"] .hero-subtitle {
-  color: #bae6fd;
-}
-
-body[data-theme="champions"] .input-group input,
-body[data-theme="champions"] .join-box input,
-body[data-theme="champions"] .link-copy-row input,
-body[data-theme="champions"] .ai-personality-select {
-  background: #030a21;
-  color: #38bdf8;
-  border: 1.5px solid #0284c7;
-  border-radius: 8px !important;
-}
-
-body[data-theme="champions"] .size-card,
-body[data-theme="champions"] .meta-box,
-body[data-theme="champions"] .rules-card,
-body[data-theme="champions"] .ai-practice-box {
-  background: #051333;
-  border: 1.5px solid #1e3a8a;
-  border-radius: 10px !important;
-  color: #f1f5f9;
-}
-
-body[data-theme="champions"] .size-option input:checked + .size-card {
-  background: #0c2b7a;
-  border-color: #38bdf8;
-  box-shadow: 0 0 15px rgba(56, 189, 248, 0.4);
-}
-
-body[data-theme="champions"] .btn-primary {
-  background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
-  color: #ffffff;
-  border: 2px solid #38bdf8;
-  box-shadow: 0 0 15px rgba(56, 189, 248, 0.35);
-  font-weight: 800;
-}
-
-body[data-theme="champions"] .btn-tournament {
-  background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
-  color: #38bdf8;
-  border: 2px solid #64748b;
-}
-
-body[data-theme="champions"] .btn-async-challenge {
-  background: linear-gradient(180deg, #0f766e 0%, #115e59 100%);
-  color: #5eead4;
-  border: 2px solid #2dd4bf;
-}
-
-body[data-theme="champions"] .btn-secondary,
-body[data-theme="champions"] #play-ai-btn {
-  background: #030c26;
-  color: #38bdf8;
-  border: 2px solid #38bdf8;
-}
-
-body[data-theme="champions"] .stadium-arena {
-  background: radial-gradient(circle at 50% 20%, #0b1f5c 0%, #02071a 75%);
-  border: 2px solid #38bdf8;
-  box-shadow: 0 0 25px rgba(56, 189, 248, 0.25);
-  border-radius: 16px;
-}
-
-body[data-theme="champions"] .pitch-turf {
-  background: repeating-linear-gradient(180deg, #063d27 0px, #063d27 26px, #0a4f33 26px, #0a4f33 52px);
-}
-
-body[data-theme="champions"] .goal-frame {
-  border-color: #ffffff;
-  filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.6));
-}
-
-body[data-theme="champions"] .selected-zone-label {
-  background: #0284c7;
-  color: #ffffff;
-  border: 2px solid #38bdf8;
-  box-shadow: 0 0 15px rgba(56, 189, 248, 0.5);
-  font-weight: 800;
-}
-
-body[data-theme="champions"] .footer-social-pill {
-  background: #08173d;
-  color: #38bdf8;
-  border-color: #38bdf8;
-}
-
 
 /* =========================================================
    TEMA 10: LIGA ESPAÑOLA DE LAS ESTRELLAS (RETRANSMISIÓN TV)
    ========================================================= */
-body[data-theme="liga"] {
-  font-family: 'Montserrat', sans-serif;
-  background-color: #0b1120;
-  background-image:
-    radial-gradient(circle at 50% 10%, #1e1b4b 0%, #0b1120 70%),
-    linear-gradient(45deg, rgba(220, 38, 38, 0.05) 25%, transparent 25%);
-  color: #ffffff;
-}
-
-body[data-theme="liga"] .app-header {
-  background: linear-gradient(90deg, #991b1b 0%, #dc2626 40%, #ea580c 100%);
-  border-bottom: 3px solid #facc15;
-  box-shadow: 0 4px 15px rgba(220, 38, 38, 0.35);
-}
-
-body[data-theme="liga"] .header-logo {
-  color: #ffffff;
-  text-shadow: 2px 2px 0 #7f1d1d;
-  letter-spacing: 2px;
-}
-
-body[data-theme="liga"] .logo-text span {
-  color: #facc15;
-}
-
-body[data-theme="liga"] .theme-select,
-body[data-theme="liga"] .icon-btn,
-body[data-theme="liga"] .header-room-badge {
-  background: #1e293b;
-  color: #ffffff;
-  border: 2px solid #dc2626;
-  border-radius: 9px !important;
-  box-shadow: 0 2px 0 #0f172a;
-}
-
-body[data-theme="liga"] .lobby-card,
-body[data-theme="liga"] .waiting-card,
-body[data-theme="liga"] .tourney-lobby-card,
-body[data-theme="liga"] .modal-card,
-body[data-theme="liga"] .scoreboard-bar,
-body[data-theme="liga"] .instruction-banner,
-body[data-theme="liga"] .bracket-top-bar,
-body[data-theme="liga"] .bracket-scroll-container,
-body[data-theme="liga"] .bracket-match-card,
-body[data-theme="liga"] .room-share-modal-card,
-body[data-theme="liga"] .seo-guide-card {
-  background: #1e293b;
-  color: #ffffff;
-  border: 2px solid #dc2626;
-  border-radius: 14px !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-}
-
-body[data-theme="liga"] .lobby-card::before {
-  height: 6px;
-  background: linear-gradient(90deg, #dc2626 0%, #ea580c 50%, #facc15 100%);
-}
-
-body[data-theme="liga"] .lobby-hero {
-  background: linear-gradient(135deg, #dc2626 0%, #ea580c 100%);
-  border: 2px solid #facc15;
-  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.35);
-  border-radius: 12px !important;
-  color: #ffffff;
-}
-
-body[data-theme="liga"] .lobby-hero h1 {
-  color: #ffffff;
-  text-shadow: 2px 2px 0 #7f1d1d;
-}
-
-body[data-theme="liga"] .hero-subtitle {
-  color: #fef08a;
-}
-
-body[data-theme="liga"] .input-group input,
-body[data-theme="liga"] .join-box input,
-body[data-theme="liga"] .link-copy-row input,
-body[data-theme="liga"] .ai-personality-select {
-  background: #0f172a;
-  color: #ffffff;
-  border: 2px solid #475569;
-  border-radius: 8px !important;
-}
-
-body[data-theme="liga"] .size-card,
-body[data-theme="liga"] .meta-box,
-body[data-theme="liga"] .rules-card,
-body[data-theme="liga"] .ai-practice-box {
-  background: #0f172a;
-  border: 2px solid #334155;
-  border-radius: 10px !important;
-  color: #ffffff;
-}
-
-body[data-theme="liga"] .size-option input:checked + .size-card {
-  background: #dc2626;
-  border-color: #facc15;
-  box-shadow: 0 0 10px rgba(220, 38, 38, 0.4);
-}
-
-body[data-theme="liga"] .btn-primary {
-  background: #dc2626;
-  color: #ffffff;
-  border: 2px solid #f87171;
-  box-shadow: 0 3px 0 #991b1b;
-  font-weight: 800;
-}
-
-body[data-theme="liga"] .btn-tournament {
-  background: #ea580c;
-  color: #ffffff;
-  border: 2px solid #fb923c;
-  box-shadow: 0 3px 0 #9a3412;
-}
-
-body[data-theme="liga"] .btn-async-challenge {
-  background: #0284c7;
-  color: #ffffff;
-  border: 2px solid #38bdf8;
-  box-shadow: 0 3px 0 #0369a1;
-}
-
-body[data-theme="liga"] .btn-secondary,
-body[data-theme="liga"] #play-ai-btn {
-  background: #0f172a;
-  color: #facc15;
-  border: 2px solid #dc2626;
-}
-
-body[data-theme="liga"] .stadium-arena {
-  background: radial-gradient(circle at 50% 25%, #1e293b 0%, #0f172a 75%);
-  border: 3px solid #dc2626;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-  border-radius: 16px;
-}
-
-body[data-theme="liga"] .pitch-turf {
-  background: repeating-linear-gradient(180deg, #15803d 0px, #15803d 26px, #16a34a 26px, #16a34a 52px);
-}
-
-body[data-theme="liga"] .goal-frame {
-  border-color: #ffffff;
-  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.4));
-}
-
-body[data-theme="liga"] .selected-zone-label {
-  background: #dc2626;
-  color: #ffffff;
-  border: 2px solid #facc15;
-  box-shadow: 0 3px 0 #991b1b;
-  font-weight: 800;
-}
-
-body[data-theme="liga"] .footer-social-pill {
-  background: #1e293b;
-  color: #facc15;
-  border-color: #dc2626;
-}
-
 
 /* =========================================================
    TEMA 11: PC FÚTBOL 5.0 EDICIÓN ORO (DINAMIC 96/97)
    ========================================================= */
-body[data-theme="pcfutbol5"] {
-  font-family: 'Montserrat', sans-serif;
-  background-color: #022013;
-  background-image:
-    linear-gradient(rgba(212, 175, 55, 0.08) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(212, 175, 55, 0.08) 1px, transparent 1px);
-  background-size: 20px 20px;
-  color: #ffffff;
-}
-
-body[data-theme="pcfutbol5"] .app-header {
-  background: linear-gradient(90deg, #051636 0%, #0d285c 50%, #051636 100%);
-  border-bottom: 3px solid #d4af37;
-  box-shadow: 0 4px 0 #000000;
-}
-
-body[data-theme="pcfutbol5"] .header-logo {
-  color: #ffd700;
-  text-shadow: 2px 2px 0 #b8860b, 3px 3px 0 #000000;
-  letter-spacing: 2px;
-}
-
-body[data-theme="pcfutbol5"] .logo-text span {
-  color: #ffffff;
-}
-
-body[data-theme="pcfutbol5"] .theme-select,
-body[data-theme="pcfutbol5"] .icon-btn,
-body[data-theme="pcfutbol5"] .header-room-badge {
-  background: #0a3320;
-  color: #ffd700;
-  border: 2px outset #d4af37;
-  border-radius: 0 !important;
-  box-shadow: 2px 2px 0 #000000;
-  font-weight: 700;
-}
-
-body[data-theme="pcfutbol5"] .lobby-card,
-body[data-theme="pcfutbol5"] .waiting-card,
-body[data-theme="pcfutbol5"] .tourney-lobby-card,
-body[data-theme="pcfutbol5"] .modal-card,
-body[data-theme="pcfutbol5"] .scoreboard-bar,
-body[data-theme="pcfutbol5"] .instruction-banner,
-body[data-theme="pcfutbol5"] .bracket-top-bar,
-body[data-theme="pcfutbol5"] .bracket-scroll-container,
-body[data-theme="pcfutbol5"] .bracket-match-card,
-body[data-theme="pcfutbol5"] .room-share-modal-card,
-body[data-theme="pcfutbol5"] .seo-guide-card {
-  background: #08281a;
-  color: #ffffff;
-  border: 3px outset #d4af37;
-  border-radius: 0 !important;
-  box-shadow: 6px 6px 0 #000000;
-}
-
-body[data-theme="pcfutbol5"] .lobby-card::before {
-  height: 6px;
-  background: linear-gradient(90deg, #ffd700 0%, #b8860b 50%, #ffd700 100%);
-}
-
-body[data-theme="pcfutbol5"] .lobby-hero {
-  background: linear-gradient(180deg, #ffd700 0%, #b8860b 100%);
-  border: 3px solid #fff8dc;
-  box-shadow: 3px 3px 0 #000000;
-  border-radius: 0 !important;
-  color: #1a0f00;
-}
-
-body[data-theme="pcfutbol5"] .lobby-hero h1 {
-  color: #1a0f00;
-  text-shadow: 1px 1px 0 #fff8dc;
-}
-
-body[data-theme="pcfutbol5"] .hero-subtitle {
-  color: #2b1400;
-  font-weight: 800;
-}
-
-body[data-theme="pcfutbol5"] .input-group input,
-body[data-theme="pcfutbol5"] .join-box input,
-body[data-theme="pcfutbol5"] .link-copy-row input,
-body[data-theme="pcfutbol5"] .ai-personality-select {
-  background: #01140c;
-  color: #ffd700;
-  border: 2px inset #d4af37;
-  border-radius: 0 !important;
-  font-family: 'VT323', monospace;
-  font-size: 1.25rem;
-}
-
-body[data-theme="pcfutbol5"] .size-card,
-body[data-theme="pcfutbol5"] .meta-box,
-body[data-theme="pcfutbol5"] .rules-card,
-body[data-theme="pcfutbol5"] .ai-practice-box {
-  background: #0b3d27;
-  border: 2px outset #d4af37;
-  border-radius: 0 !important;
-  color: #ffffff;
-}
-
-body[data-theme="pcfutbol5"] .size-option input:checked + .size-card {
-  background: #b8860b;
-  border-color: #ffd700;
-  color: #1a0f00;
-}
-
-body[data-theme="pcfutbol5"] .btn-primary {
-  background: linear-gradient(180deg, #ffd700 0%, #b8860b 100%);
-  color: #1a0f00;
-  border: 2px outset #fff8dc;
-  font-weight: 800;
-  border-radius: 0 !important;
-  box-shadow: 3px 3px 0 #000000;
-}
-
-body[data-theme="pcfutbol5"] .btn-tournament {
-  background: linear-gradient(180deg, #0e3770 0%, #061e40 100%);
-  color: #ffd700;
-  border: 2px outset #d4af37;
-  border-radius: 0 !important;
-  box-shadow: 3px 3px 0 #000000;
-}
-
-body[data-theme="pcfutbol5"] .btn-async-challenge {
-  background: linear-gradient(180deg, #0b4f2c 0%, #042614 100%);
-  color: #fef08a;
-  border: 2px outset #52b788;
-  border-radius: 0 !important;
-  box-shadow: 3px 3px 0 #000000;
-}
-
-body[data-theme="pcfutbol5"] .btn-secondary,
-body[data-theme="pcfutbol5"] #play-ai-btn {
-  background: #01140c;
-  color: #ffd700;
-  border: 2px outset #d4af37;
-  border-radius: 0 !important;
-}
-
-body[data-theme="pcfutbol5"] .stadium-arena {
-  background: #022013;
-  border: 3px outset #d4af37;
-  box-shadow: 5px 5px 0 #000000;
-  border-radius: 0 !important;
-}
-
-body[data-theme="pcfutbol5"] .pitch-turf {
-  background: repeating-linear-gradient(180deg, #064022 0px, #064022 28px, #09542d 28px, #09542d 56px);
-}
-
-body[data-theme="pcfutbol5"] .goal-frame {
-  border-color: #ffffff;
-}
-
-body[data-theme="pcfutbol5"] .selected-zone-label {
-  background: #b8860b;
-  color: #1a0f00;
-  border: 2px outset #ffd700;
-  font-weight: 900;
-  border-radius: 0 !important;
-}
-
-body[data-theme="pcfutbol5"] .footer-social-pill {
-  background: #08281a;
-  color: #ffd700;
-  border-color: #d4af37;
-  border-radius: 0 !important;
-}
-
 
 /* =========================================================
    TEMA 12: MÁNAGER TÁCTICO (MODO BANQUILLO & PIZARRA)
    ========================================================= */
-body[data-theme="manager"] {
-  font-family: 'Montserrat', sans-serif;
-  background-color: #12091f;
-  background-image:
-    linear-gradient(rgba(168, 85, 247, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(168, 85, 247, 0.05) 1px, transparent 1px);
-  background-size: 24px 24px;
-  color: #e9d5ff;
-}
-
-body[data-theme="manager"] .app-header {
-  background: linear-gradient(90deg, #180b2c 0%, #29124a 50%, #180b2c 100%);
-  border-bottom: 2px solid #a855f7;
-  box-shadow: 0 4px 15px rgba(168, 85, 247, 0.25);
-}
-
-body[data-theme="manager"] .header-logo {
-  color: #10b981;
-  text-shadow: 0 0 10px rgba(16, 185, 129, 0.5);
-  letter-spacing: 2px;
-}
-
-body[data-theme="manager"] .logo-text span {
-  color: #c084fc;
-}
-
-body[data-theme="manager"] .theme-select,
-body[data-theme="manager"] .icon-btn,
-body[data-theme="manager"] .header-room-badge {
-  background: #24133d;
-  color: #10b981;
-  border: 1.5px solid #a855f7;
-  border-radius: 8px !important;
-}
-
-body[data-theme="manager"] .lobby-card,
-body[data-theme="manager"] .waiting-card,
-body[data-theme="manager"] .tourney-lobby-card,
-body[data-theme="manager"] .modal-card,
-body[data-theme="manager"] .scoreboard-bar,
-body[data-theme="manager"] .instruction-banner,
-body[data-theme="manager"] .bracket-top-bar,
-body[data-theme="manager"] .bracket-scroll-container,
-body[data-theme="manager"] .bracket-match-card,
-body[data-theme="manager"] .room-share-modal-card,
-body[data-theme="manager"] .seo-guide-card {
-  background: #1c0e30;
-  color: #f3e8ff;
-  border: 1.5px solid #4c2882;
-  border-radius: 14px !important;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
-}
-
-body[data-theme="manager"] .lobby-card::before {
-  height: 5px;
-  background: linear-gradient(90deg, #10b981 0%, #a855f7 50%, #06b6d4 100%);
-}
-
-body[data-theme="manager"] .lobby-hero {
-  background: linear-gradient(135deg, #2b134d 0%, #3e1b6f 100%);
-  border: 1.5px solid #a855f7;
-  box-shadow: 0 4px 15px rgba(168, 85, 247, 0.2);
-  border-radius: 12px !important;
-  color: #ffffff;
-}
-
-body[data-theme="manager"] .lobby-hero h1 {
-  color: #10b981;
-  text-shadow: 0 0 10px rgba(16, 185, 129, 0.4);
-}
-
-body[data-theme="manager"] .hero-subtitle {
-  color: #d8b4fe;
-}
-
-body[data-theme="manager"] .input-group input,
-body[data-theme="manager"] .join-box input,
-body[data-theme="manager"] .link-copy-row input,
-body[data-theme="manager"] .ai-personality-select {
-  background: #0d0617;
-  color: #10b981;
-  border: 1.5px solid #4c2882;
-  border-radius: 7px !important;
-}
-
-body[data-theme="manager"] .size-card,
-body[data-theme="manager"] .meta-box,
-body[data-theme="manager"] .rules-card,
-body[data-theme="manager"] .ai-practice-box {
-  background: #150a24;
-  border: 1.5px solid #3b1d66;
-  border-radius: 9px !important;
-  color: #e9d5ff;
-}
-
-body[data-theme="manager"] .size-option input:checked + .size-card {
-  background: #3b1d66;
-  border-color: #10b981;
-  box-shadow: 0 0 10px rgba(16, 185, 129, 0.35);
-}
-
-body[data-theme="manager"] .btn-primary {
-  background: #10b981;
-  color: #022c22;
-  border: 1.5px solid #34d399;
-  font-weight: 800;
-  box-shadow: 0 0 12px rgba(16, 185, 129, 0.3);
-}
-
-body[data-theme="manager"] .btn-tournament {
-  background: #9333ea;
-  color: #ffffff;
-  border: 1.5px solid #c084fc;
-  box-shadow: 0 0 12px rgba(147, 51, 234, 0.3);
-}
-
-body[data-theme="manager"] .btn-async-challenge {
-  background: #0284c7;
-  color: #ffffff;
-  border: 1.5px solid #38bdf8;
-}
-
-body[data-theme="manager"] .btn-secondary,
-body[data-theme="manager"] #play-ai-btn {
-  background: #0d0617;
-  color: #10b981;
-  border: 1.5px solid #10b981;
-}
-
-body[data-theme="manager"] .stadium-arena {
-  background: radial-gradient(circle at 50% 25%, #180b2c 0%, #0a0412 75%);
-  border: 2px solid #a855f7;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-  border-radius: 14px;
-}
-
-body[data-theme="manager"] .pitch-turf {
-  background: repeating-linear-gradient(180deg, #07382c 0px, #07382c 26px, #0a4738 26px, #0a4738 52px);
-}
-
-body[data-theme="manager"] .goal-frame {
-  border-color: #ffffff;
-  filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.4));
-}
-
-body[data-theme="manager"] .selected-zone-label {
-  background: #10b981;
-  color: #022c22;
-  border: 1.5px solid #34d399;
-  box-shadow: 0 0 12px rgba(16, 185, 129, 0.4);
-  font-weight: 900;
-}
-
-body[data-theme="manager"] .footer-social-pill {
-  background: #24133d;
-  color: #10b981;
-  border-color: #a855f7;
-}
-
 
 /* =========================================================
    CRÉDITOS DE AUTORÍA: VALLAS PUBLICITARIAS Y PIE DE PÁGINA
@@ -6698,95 +5551,173 @@ body[data-theme="sensible"] .footer-credit-badge strong {
 /* =========================================================
    PERSONALIZACIÓN DE EQUIPOS (VARIABLES DINÁMICAS CSS)
    ========================================================= */
-:root {
-  --team-primary: #0284c7;
-  --team-secondary: #ffffff;
-  --team-accent: #facc15;
-  --team-shorts: #1e3a8a;
-}
-
-body[data-kit] .app-header {
-  background: linear-gradient(90deg, var(--team-primary) 0%, var(--team-secondary) 160%);
-  border-bottom-color: var(--team-accent);
-}
-
-body[data-kit] .lobby-hero {
-  background: repeating-linear-gradient(
-    135deg,
-    var(--team-primary) 0px,
-    var(--team-primary) 36px,
-    var(--team-secondary) 36px,
-    var(--team-secondary) 72px
-  );
-}
-
-body[data-kit] .lobby-hero h1,
-body[data-kit] .lobby-hero .hero-subtitle {
-  background: rgba(15, 23, 42, 0.82);
-  padding: 0.15rem 0.7rem;
-  border-radius: 8px;
-  display: inline-block;
-}
-
-body[data-kit] .team-p1 .team-score {
-  background: var(--team-primary) !important;
-  color: var(--team-accent) !important;
-}
-
 .animated-keeper {
   --keeper-primary: #0284c7;
   --keeper-secondary: #ffffff;
+  --keeper-sleeves: #0284c7;
   --keeper-accent: #facc15;
   --keeper-shorts: #1e3a8a;
-  --keeper-num-color: #ffffff;
+  --keeper-sock-top: #facc15;
+  --keeper-sock-main: #0284c7;
+  --keeper-pattern: linear-gradient(135deg, #0284c7 0%, #003580 100%);
 }
 
 .animated-keeper .keeper-torso,
-body[data-theme] .animated-keeper .keeper-torso,
-body[data-kit] .animated-keeper .keeper-torso {
-  background: repeating-linear-gradient(
-    90deg,
-    var(--keeper-primary) 0px,
-    var(--keeper-primary) 9px,
-    var(--keeper-secondary) 9px,
-    var(--keeper-secondary) 18px
-  ) !important;
+body[data-theme] .animated-keeper .keeper-torso {
+  background: var(--keeper-pattern) !important;
 }
 
 .animated-keeper .keeper-arm,
-body[data-theme] .animated-keeper .keeper-arm,
-body[data-kit] .animated-keeper .keeper-arm {
-  background: var(--keeper-primary) !important;
+body[data-theme] .animated-keeper .keeper-arm {
+  background: var(--keeper-sleeves, var(--keeper-primary)) !important;
 }
 
 .animated-keeper .keeper-jersey-collar,
-body[data-theme] .animated-keeper .keeper-jersey-collar,
-body[data-kit] .animated-keeper .keeper-jersey-collar {
+body[data-theme] .animated-keeper .keeper-jersey-collar {
   background: var(--keeper-accent) !important;
 }
 
 .animated-keeper .keeper-shorts,
-body[data-theme] .animated-keeper .keeper-shorts,
-body[data-kit] .animated-keeper .keeper-shorts {
+body[data-theme] .animated-keeper .keeper-shorts {
   background: var(--keeper-shorts) !important;
 }
 
 .animated-keeper .keeper-sock,
-body[data-theme] .animated-keeper .keeper-sock,
-body[data-kit] .animated-keeper .keeper-sock {
-  background: linear-gradient(180deg, var(--keeper-secondary) 0%, var(--keeper-secondary) 40%, var(--keeper-primary) 40%, var(--keeper-primary) 100%) !important;
+body[data-theme] .animated-keeper .keeper-sock {
+  background: linear-gradient(180deg, var(--keeper-sock-top) 0%, var(--keeper-sock-top) 35%, var(--keeper-sock-main) 35%, var(--keeper-sock-main) 100%) !important;
 }
 
-.animated-keeper .keeper-jersey-number {
-  color: var(--keeper-num-color, #ffffff) !important;
-  background: rgba(15, 23, 42, 0.72);
-  padding: 0 4px;
-  border-radius: 4px;
-  font-size: 1.25rem;
-  min-width: 18px;
-  text-align: center;
-  line-height: 1.05;
-  border: 1px solid rgba(255, 255, 255, 0.35);
+.animated-shooter {
+  --shooter-primary: #dc2626;
+  --shooter-secondary: #991b1b;
+  --shooter-sleeves: #dc2626;
+  --shooter-accent: #facc15;
+  --shooter-shorts: #1e3a8a;
+  --shooter-sock-top: #facc15;
+  --shooter-sock-main: #991b1b;
+  --shooter-pattern: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
+}
+
+.animated-shooter .shooter-torso,
+body[data-theme] .animated-shooter .shooter-torso {
+  background: var(--shooter-pattern) !important;
+}
+
+.animated-shooter .shooter-arm,
+body[data-theme] .animated-shooter .shooter-arm {
+  background: var(--shooter-sleeves, var(--shooter-primary)) !important;
+}
+
+.animated-shooter .shooter-jersey-collar,
+body[data-theme] .animated-shooter .shooter-jersey-collar {
+  background: var(--shooter-accent) !important;
+}
+
+.animated-shooter .shooter-shorts,
+body[data-theme] .animated-shooter .shooter-shorts {
+  background: var(--shooter-shorts) !important;
+}
+
+.animated-shooter .shooter-sock,
+body[data-theme] .animated-shooter .shooter-sock {
+  background: linear-gradient(180deg, var(--shooter-sock-top) 0%, var(--shooter-sock-top) 35%, var(--shooter-sock-main) 35%, var(--shooter-sock-main) 100%) !important;
+}
+
+/* Mini camiseta de equipo para marcador, sala de espera y cuadro de torneo */
+.kit-mini-jersey {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  background: var(--mini-pattern, linear-gradient(135deg, #0052cc 0%, #003580 100%));
+  border: 1.5px solid #0f172a;
+  border-radius: 3px 3px 2px 2px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  vertical-align: middle;
+  margin: 0 4px;
+}
+
+.kit-mini-jersey::before,
+.kit-mini-jersey::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 5px;
+  height: 7px;
+  background: var(--mini-sleeves, #0052cc);
+  border: 1.5px solid #0f172a;
+  box-sizing: border-box;
+}
+
+.kit-mini-jersey::before {
+  left: -5px;
+  border-right: none;
+  border-radius: 2px 0 0 2px;
+  transform: rotate(16deg);
+  transform-origin: top right;
+}
+
+.kit-mini-jersey::after {
+  right: -5px;
+  border-left: none;
+  border-radius: 0 2px 2px 0;
+  transform: rotate(-16deg);
+  transform-origin: top left;
+}
+
+.kit-mini-jersey .kit-mini-collar,
+.kit-mini-jersey-collar {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 7px;
+  height: 3px;
+  background: var(--mini-accent, #facc15);
+  border-radius: 0 0 3px 3px;
+}
+
+.kit-mini-jersey.mini-sm {
+  width: 14px;
+  height: 14px;
+  border-width: 1px;
+  margin: 0 5px 0 3px;
+}
+
+.kit-mini-jersey.mini-sm::before,
+.kit-mini-jersey.mini-sm::after {
+  width: 4px;
+  height: 5px;
+  border-width: 1px;
+}
+
+.kit-mini-jersey.mini-sm::before {
+  left: -4px;
+}
+
+.kit-mini-jersey.mini-sm::after {
+  right: -4px;
+}
+
+body[data-theme="pcfutbol"] .kit-mini-jersey,
+body[data-theme="sensible"] .kit-mini-jersey,
+body[data-theme="pcfutbol"] .kit-mini-jersey::before,
+body[data-theme="pcfutbol"] .kit-mini-jersey::after,
+body[data-theme="sensible"] .kit-mini-jersey::before,
+body[data-theme="sensible"] .kit-mini-jersey::after {
+  border-radius: 0;
+}
+
+body[data-theme="pcfutbol"] .animated-shooter .shooter-torso,
+body[data-theme="pcfutbol"] .animated-shooter .shooter-arm,
+body[data-theme="pcfutbol"] .animated-shooter .shooter-shorts,
+body[data-theme="pcfutbol"] .animated-shooter .shooter-sock,
+body[data-theme="sensible"] .animated-shooter .shooter-torso,
+body[data-theme="sensible"] .animated-shooter .shooter-arm,
+body[data-theme="sensible"] .animated-shooter .shooter-shorts,
+body[data-theme="sensible"] .animated-shooter .shooter-sock {
+  border-radius: 0 !important;
 }
 
 /* =========================================================
@@ -7166,6 +6097,10 @@ body[data-theme="claro"] .footer-link-btn {
   color: #0369a1;
 }
 
+body[data-theme="oficina"] .footer-link-btn {
+  color: #005fb8;
+}
+
 .footer-sep {
   color: rgba(255, 255, 255, 0.6);
 }
@@ -7174,8 +6109,12 @@ body[data-theme="claro"] .footer-sep {
   color: #94a3b8;
 }
 
+body[data-theme="oficina"] .footer-sep {
+  color: #64748b;
+}
+
 .legal-modal-card {
-  max-width: 560px;
+  max-width: 640px;
   text-align: left;
 }
 
@@ -7296,34 +6235,6 @@ body[data-theme="claro"] .footer-sep {
   width: 100%;
 }
 
-.ai-personality-label {
-  font-size: 0.82rem;
-  font-weight: 800;
-  color: var(--text-main);
-  text-align: left;
-}
-
-.ai-personality-select {
-  width: 100%;
-  padding: 0.6rem 0.8rem;
-  border-radius: 12px;
-  border: 3px solid #0f172a;
-  background: #ffffff;
-  color: #0f172a;
-  font-family: inherit;
-  font-size: 0.88rem;
-  font-weight: 800;
-  box-shadow: 0 3px 0 #0f172a;
-  cursor: pointer;
-}
-
-body[data-theme="oscuro"] .ai-personality-select,
-body[data-theme="pcfutbol"] .ai-personality-select,
-body[data-theme="sensible"] .ai-personality-select {
-  background: #1e293b;
-  color: #f8fafc;
-}
-
 /* Vitrina de Trofeos e Historial Local */
 .career-stats-card {
   width: 100%;
@@ -7355,24 +6266,6 @@ body[data-theme="oscuro"] .career-header h3,
 body[data-theme="pcfutbol"] .career-header h3,
 body[data-theme="sensible"] .career-header h3 {
   color: var(--accent);
-}
-
-.career-streak-pill {
-  background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
-  color: #ffffff;
-  font-size: 0.75rem;
-  font-weight: 800;
-  padding: 0.25rem 0.7rem;
-  border-radius: 999px;
-  border: 2px solid #0f172a;
-  box-shadow: 0 2px 0 #0f172a;
-}
-
-.career-kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.5rem;
-  margin-bottom: 0.9rem;
 }
 
 .career-kpi-item {
@@ -7407,12 +6300,6 @@ body[data-theme="sensible"] .career-header h3 {
   text-align: left;
   margin-bottom: 0.5rem;
   color: var(--text-muted);
-}
-
-.career-trophies-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0.5rem;
 }
 
 .trophy-badge {
@@ -7557,69 +6444,6 @@ body[data-theme="sensible"] .career-header h3 {
 }
 
 /* Barra de Reacciones Rápidas / Emotes ("Trash-talk") */
-.emote-bar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  background: rgba(255, 255, 255, 0.88);
-  border: 2.5px solid #0f172a;
-  border-radius: 14px;
-  padding: 0.35rem 0.65rem;
-  box-shadow: 0 3px 0 #0f172a;
-}
-
-body[data-theme="oscuro"] .emote-bar,
-body[data-theme="pcfutbol"] .emote-bar,
-body[data-theme="sensible"] .emote-bar {
-  background: rgba(15, 23, 42, 0.85);
-}
-
-.emote-bar-label {
-  font-size: 0.74rem;
-  font-weight: 900;
-  color: var(--text-main);
-  margin-right: 0.2rem;
-}
-
-.emote-btn {
-  background: #f8fafc;
-  color: #0f172a;
-  border: 2px solid #0f172a;
-  border-radius: 999px;
-  padding: 0.22rem 0.58rem;
-  font-family: inherit;
-  font-size: 0.74rem;
-  font-weight: 800;
-  cursor: pointer;
-  box-shadow: 0 2px 0 #0f172a;
-  transition: transform 0.1s ease, background 0.15s ease;
-}
-
-.emote-btn:hover {
-  background: #fef08a;
-  transform: translateY(-1px);
-}
-
-.emote-btn:active {
-  transform: translateY(1px);
-  box-shadow: none;
-}
-
-.emote-floating-banner {
-  background: linear-gradient(135deg, #fef08a 0%, #facc15 100%);
-  color: #0f172a;
-  border: 3px solid #0f172a;
-  border-radius: 999px;
-  padding: 0.45rem 1.1rem;
-  font-size: 0.88rem;
-  font-weight: 800;
-  text-align: center;
-  box-shadow: 0 5px 0 #0f172a;
-  align-self: center;
-  animation: fadeIn 0.2s ease;
-}
 
 .emote-pop-emoji {
   font-size: 1.15rem;
@@ -7882,7 +6706,6 @@ html[data-theme="sensible"] .turn-timer-bar-fill {
   margin-top: 0 !important;
   max-width: 100% !important;
 }
-
 
 /* Helper containers para opciones de Lobby y píldoras sociales de pie de página */
 .lobby-meta-row {
@@ -8365,19 +7188,20 @@ body[data-theme="sensible"] .footer-social-pill {
     display: none !important;
   }
 
-  /* Los 3 botones de competición en una sola fila horizontal con mismo tamaño */
+  /* Modos principales (1 vs 1 y Torneo) en 2 tarjetas destacadas + reto asíncrono compacto debajo */
   .competition-options-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 0.45rem;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.55rem 0.65rem;
     width: 100%;
+    padding: 0.15rem 0.05rem;
   }
 
   .btn-competition-option {
-    padding: 0.35rem 0.6rem !important;
+    padding: 0.4rem 0.75rem !important;
     font-size: 0.82rem !important;
-    min-height: 38px !important;
-    height: 38px !important;
+    min-height: 36px !important;
+    height: auto !important;
     border-radius: 10px !important;
     margin: 0 !important;
     white-space: nowrap !important;
@@ -8385,7 +7209,7 @@ body[data-theme="sensible"] .footer-social-pill {
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
-    gap: 0.4rem !important;
+    gap: 0.45rem !important;
   }
 
   .btn-competition-option .btn-icon {
@@ -8395,6 +7219,33 @@ body[data-theme="sensible"] .footer-social-pill {
   .btn-competition-option .btn-text {
     font-size: 0.82rem !important;
     font-weight: 800 !important;
+  }
+
+  .btn-competition-option.btn-featured-mode {
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0.22rem !important;
+    min-height: 82px !important;
+    padding: 0.62rem 0.9rem !important;
+    border-radius: 14px !important;
+    white-space: normal !important;
+  }
+
+  .btn-competition-option.btn-featured-mode .btn-icon {
+    font-size: 1.4rem !important;
+  }
+
+  .btn-competition-option.btn-featured-mode .btn-text {
+    font-size: 1.05rem !important;
+    letter-spacing: 0.02em;
+  }
+
+  .btn-competition-option.btn-async-compact {
+    grid-column: 1 / -1;
+    min-height: 36px !important;
+    padding: 0.35rem 0.75rem !important;
+    font-size: 0.79rem !important;
   }
 
   /* Modos secundarios en 2 columnas equilibradas */
@@ -8613,18 +7464,9 @@ body[data-theme="sensible"] .footer-social-pill {
     flex-shrink: 0;
   }
 
-  .emote-bar {
-    padding: 0.18rem 0.55rem;
-    border-radius: 10px;
-    border-width: 2px;
-    box-shadow: 0 2px 0 #0f172a;
-    flex-shrink: 0;
-  }
+  
 
-  .emote-btn {
-    padding: 0.12rem 0.48rem;
-    font-size: 0.69rem;
-  }
+  
 
   .instruction-banner {
     padding: 0.28rem 0.85rem;
@@ -8829,22 +7671,13 @@ body[data-theme="sensible"] .footer-social-pill {
   .turn-timer-bar-track {
     height: 10px;
   }
-  .career-kpi-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .career-trophies-grid {
-    grid-template-columns: 1fr;
-  }
+  
+  
   .result-share-actions {
     grid-template-columns: 1fr;
   }
-  .emote-bar-label {
-    display: none;
-  }
-  .emote-btn {
-    font-size: 0.68rem;
-    padding: 0.2rem 0.48rem;
-  }
+  
+  
   .commentator-ticker {
     font-size: 0.75rem;
     padding: 0.35rem 0.6rem;
@@ -8915,22 +7748,6 @@ body[data-theme="oscuro"] .ai-practice-tag {
 
 body[data-theme="oscuro"] .ai-practice-desc {
   color: #cbd5e1 !important;
-}
-
-body[data-theme="oscuro"] .ai-personality-label {
-  color: #f8fafc !important;
-}
-
-body[data-theme="oscuro"] .ai-personality-select {
-  background: #0f172a !important;
-  color: #f8fafc !important;
-  border: 2px solid #38bdf8 !important;
-  box-shadow: 0 2px 0 #0284c7 !important;
-}
-
-body[data-theme="oscuro"] .ai-personality-select option {
-  background: #0f172a;
-  color: #f8fafc;
 }
 
 body[data-theme="oscuro"] #play-ai-btn {
@@ -9038,29 +7855,6 @@ body[data-theme="oscuro"] .status-badge.waiting {
   border: 1px solid #334155;
 }
 
-body[data-theme="oscuro"] .emote-bar {
-  background: #151d30;
-  border: 1px solid #334155;
-  box-shadow: none;
-}
-
-body[data-theme="oscuro"] .emote-bar-label {
-  color: #cbd5e1;
-}
-
-body[data-theme="oscuro"] .emote-btn {
-  background: #1e293b;
-  color: #f8fafc;
-  border: 1px solid #475569;
-  box-shadow: none;
-}
-
-body[data-theme="oscuro"] .emote-btn:hover {
-  background: #334155;
-  color: #facc15;
-  border-color: #facc15;
-}
-
 body[data-theme="oscuro"] .heatmap-grid-3x2 {
   background: rgba(15, 23, 42, 0.65);
   border-color: #334155;
@@ -9083,13 +7877,6 @@ body[data-theme="claro"] .ai-practice-tag {
 
 body[data-theme="claro"] .ai-practice-desc {
   color: #475569 !important;
-}
-
-body[data-theme="claro"] .ai-personality-select {
-  background: #ffffff;
-  color: #0f172a;
-  border: 1.5px solid #94a3b8;
-  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.06);
 }
 
 body[data-theme="claro"] #play-ai-btn {
@@ -9117,19 +7904,6 @@ body[data-theme="claro"] .timer-pill {
   color: #facc15;
 }
 
-body[data-theme="claro"] .emote-bar {
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
-}
-
-body[data-theme="claro"] .emote-btn {
-  background: #f8fafc;
-  color: #0f172a;
-  border: 1px solid #cbd5e1;
-  box-shadow: none;
-}
-
 /* --- TEMA PC FÚTBOL 4.0: Estética Windows 95 / Dinamic Multimedia coherente --- */
 body[data-theme="pcfutbol"] .ai-practice-box {
   background: #d4d0c8;
@@ -9147,28 +7921,6 @@ body[data-theme="pcfutbol"] .ai-practice-tag {
 
 body[data-theme="pcfutbol"] .ai-practice-desc {
   color: #000000 !important;
-}
-
-body[data-theme="pcfutbol"] .ai-personality-label {
-  color: #000080 !important;
-}
-
-body[data-theme="pcfutbol"] .ai-personality-select {
-  background: #001a09 !important;
-  color: #00ff41 !important;
-  font-family: 'VT323', monospace;
-  font-size: 1.05rem;
-  border-radius: 0 !important;
-  border-top: 2px solid #404040 !important;
-  border-left: 2px solid #404040 !important;
-  border-right: 2px solid #ffffff !important;
-  border-bottom: 2px solid #ffffff !important;
-  box-shadow: none !important;
-}
-
-body[data-theme="pcfutbol"] .ai-personality-select option {
-  background: #001a09;
-  color: #00ff41;
 }
 
 body[data-theme="pcfutbol"] #play-ai-btn {
@@ -9213,8 +7965,7 @@ body[data-theme="pcfutbol"] .seo-faq-item {
   border-bottom: 2px solid #404040;
 }
 
-body[data-theme="pcfutbol"] .meta-pill,
-body[data-theme="pcfutbol"] .emote-bar {
+body[data-theme="pcfutbol"] .meta-pill {
   background: #c0c0c0 !important;
   color: #000000 !important;
   border-radius: 0 !important;
@@ -9229,21 +7980,6 @@ body[data-theme="pcfutbol"] .timer-pill {
   background: #001a09 !important;
   color: #00ff41 !important;
   font-family: 'VT323', monospace;
-}
-
-body[data-theme="pcfutbol"] .emote-bar-label {
-  color: #000080 !important;
-}
-
-body[data-theme="pcfutbol"] .emote-btn {
-  background: #d4d0c8;
-  color: #000000;
-  border-radius: 0 !important;
-  border-top: 2px solid #ffffff;
-  border-left: 2px solid #ffffff;
-  border-right: 2px solid #404040;
-  border-bottom: 2px solid #404040;
-  box-shadow: none;
 }
 
 /* --- TEMA SENSIBLE SOCCER: Estética Amiga 16-bit de alto contraste --- */
@@ -9263,25 +7999,6 @@ body[data-theme="sensible"] .ai-practice-desc {
   color: #ffff88 !important;
   font-family: 'VT323', monospace;
   font-size: 0.95rem;
-}
-
-body[data-theme="sensible"] .ai-personality-label {
-  color: #ffff88 !important;
-}
-
-body[data-theme="sensible"] .ai-personality-select {
-  background: #000000 !important;
-  color: #00ff00 !important;
-  font-family: 'VT323', monospace;
-  font-size: 1.05rem;
-  border-radius: 0 !important;
-  border: 2px solid #ffffff !important;
-  box-shadow: 2px 2px 0 #000000 !important;
-}
-
-body[data-theme="sensible"] .ai-personality-select option {
-  background: #000000;
-  color: #00ff00;
 }
 
 body[data-theme="sensible"] #play-ai-btn {
@@ -9336,25 +8053,12 @@ body[data-theme="sensible"] .legal-modal-content h3 {
   color: #ffffff;
 }
 
-body[data-theme="sensible"] .meta-pill,
-body[data-theme="sensible"] .emote-bar {
+body[data-theme="sensible"] .meta-pill {
   background: #001144 !important;
   color: #ffcc00 !important;
   border-radius: 0 !important;
   border: 2px solid #ffffff !important;
   box-shadow: 3px 3px 0 #000000 !important;
-}
-
-body[data-theme="sensible"] .emote-bar-label {
-  color: #ffcc00 !important;
-}
-
-body[data-theme="sensible"] .emote-btn {
-  background: #002266;
-  color: #ffffff;
-  border-radius: 0 !important;
-  border: 2px solid #ffffff;
-  box-shadow: 2px 2px 0 #000000;
 }
 
 body[data-theme="sensible"] .heatmap-grid-3x2 {
@@ -9618,77 +8322,23 @@ body[data-theme="sensible"] .btn-async-challenge {
   border: 2px solid #ffcc00;
 }
 
-
-
-
-
-
-
-
-
-
-
-
 /* =========================================================
    DETALLES DE COLOR Y ACABADO PARA LOS 7 NUEVOS TEMAS
    ========================================================= */
 
 /* 1. Super Fútbol 16-bit */
-body[data-theme="supersoccer"] .modal-title { color: #1a2350 !important; }
-body[data-theme="supersoccer"] .meta-pill { background: #d8dce8; color: #1a2350; border: 2px solid #1a2350; box-shadow: 2px 2px 0 #0b112c; }
-body[data-theme="supersoccer"] .timer-pill { background: #ffcc00; color: #1a2350; border: 2px solid #1a2350; }
-body[data-theme="supersoccer"] .turn-timer-bar-fill { background: #ffcc00 !important; border-radius: 4px; }
-body[data-theme="supersoccer"] #commentator-ticker { background: #1a2350; color: #ffcc00; border: 2px solid #ffcc00; }
-body[data-theme="supersoccer"] .legal-modal-content { color: #1a2350; }
 
 /* 2. Campeones del Anime */
-body[data-theme="campeones"] .modal-title { color: #ea580c !important; text-shadow: 2px 2px 0 #0f172a; }
-body[data-theme="campeones"] .meta-pill { background: #ffffff; color: #0f172a; border: 3px solid #0f172a; box-shadow: 3px 3px 0 #0f172a; font-weight: 800; }
-body[data-theme="campeones"] .timer-pill { background: #facc15; color: #0f172a; border: 3px solid #0f172a; }
-body[data-theme="campeones"] .turn-timer-bar-fill { background: linear-gradient(90deg, #ea580c, #f97316, #facc15) !important; border-radius: 6px; }
-body[data-theme="campeones"] #commentator-ticker { background: #0f172a; color: #facc15; border: 3px solid #0f172a; font-weight: 800; }
-body[data-theme="campeones"] .legal-modal-content { color: #1e293b; }
 
 /* 3. Copa Mundial de Selecciones */
-body[data-theme="mundial"] .modal-title { color: #facc15 !important; text-shadow: 0 2px 10px rgba(250, 204, 21, 0.4); }
-body[data-theme="mundial"] .meta-pill { background: #082d1c; color: #fef08a; border: 1.5px solid #ca8a04; }
-body[data-theme="mundial"] .timer-pill { background: #ca8a04; color: #042013; border: 1.5px solid #fef08a; font-weight: 800; }
-body[data-theme="mundial"] .turn-timer-bar-fill { background: linear-gradient(90deg, #ca8a04, #facc15) !important; }
-body[data-theme="mundial"] #commentator-ticker { background: #051e13; color: #facc15; border: 1.5px solid #ca8a04; }
-body[data-theme="mundial"] .legal-modal-content { color: #e2e8f0; }
 
 /* 4. Noches de Estrellas Europeas */
-body[data-theme="champions"] .modal-title { color: #38bdf8 !important; text-shadow: 0 0 15px rgba(56, 189, 248, 0.8); }
-body[data-theme="champions"] .meta-pill { background: rgba(8, 20, 56, 0.95); color: #38bdf8; border: 1.5px solid rgba(56, 189, 248, 0.5); box-shadow: 0 0 10px rgba(56, 189, 248, 0.2); }
-body[data-theme="champions"] .timer-pill { background: #0284c7; color: #ffffff; border: 1.5px solid #38bdf8; }
-body[data-theme="champions"] .turn-timer-bar-fill { background: linear-gradient(90deg, #0284c7, #38bdf8) !important; box-shadow: 0 0 10px rgba(56, 189, 248, 0.6); }
-body[data-theme="champions"] #commentator-ticker { background: rgba(8, 20, 56, 0.95); color: #38bdf8; border: 1.5px solid #0284c7; }
-body[data-theme="champions"] .legal-modal-content { color: #cbd5e1; }
 
 /* 5. Liga Española de las Estrellas */
-body[data-theme="liga"] .modal-title { color: #facc15 !important; text-shadow: 2px 2px 0 #991b1b; }
-body[data-theme="liga"] .meta-pill { background: #1e293b; color: #ffffff; border: 1.5px solid #dc2626; }
-body[data-theme="liga"] .timer-pill { background: #dc2626; color: #ffffff; border: 1.5px solid #facc15; font-weight: 800; }
-body[data-theme="liga"] .turn-timer-bar-fill { background: linear-gradient(90deg, #dc2626, #ea580c, #facc15) !important; }
-body[data-theme="liga"] #commentator-ticker { background: #1e293b; color: #facc15; border: 1.5px solid #dc2626; }
-body[data-theme="liga"] .legal-modal-content { color: #e2e8f0; }
 
 /* 6. PC Fútbol 5.0 (Edición Oro) */
-body[data-theme="pcfutbol5"] .modal-title { color: #ffd700 !important; text-shadow: 2px 2px 0 #b8860b; }
-body[data-theme="pcfutbol5"] .meta-pill { background: #08281a; color: #ffd700; border: 2px outset #d4af37; border-radius: 0 !important; }
-body[data-theme="pcfutbol5"] .timer-pill { background: #b8860b; color: #1a0f00; border: 2px outset #ffd700; border-radius: 0 !important; font-weight: 800; }
-body[data-theme="pcfutbol5"] .turn-timer-bar-track { border-radius: 0 !important; border: 2px outset #d4af37; background: #01140c; }
-body[data-theme="pcfutbol5"] .turn-timer-bar-fill { background: linear-gradient(90deg, #b8860b, #ffd700) !important; border-radius: 0 !important; }
-body[data-theme="pcfutbol5"] #commentator-ticker { background: #01140c; color: #ffd700; border: 2px inset #d4af37; font-family: 'VT323', monospace; font-size: 1.25rem; border-radius: 0 !important; }
-body[data-theme="pcfutbol5"] .legal-modal-content { color: #fff8dc; }
 
 /* 7. Mánager Táctico (Modo Banquillo) */
-body[data-theme="manager"] .modal-title { color: #10b981 !important; text-shadow: 0 0 10px rgba(16, 185, 129, 0.4); }
-body[data-theme="manager"] .meta-pill { background: #1c0e30; color: #10b981; border: 1.5px solid #a855f7; border-radius: 6px !important; }
-body[data-theme="manager"] .timer-pill { background: #10b981; color: #022c22; border: 1.5px solid #34d399; font-weight: 800; }
-body[data-theme="manager"] .turn-timer-bar-fill { background: linear-gradient(90deg, #10b981, #34d399) !important; box-shadow: 0 0 8px rgba(16, 185, 129, 0.5); }
-body[data-theme="manager"] #commentator-ticker { background: #0d0617; color: #10b981; border: 1.5px solid #4c2882; }
-body[data-theme="manager"] .legal-modal-content { color: #e9d5ff; }
 
 /* =========================================================
    ADAPTACIONES DE BOTÓN CERRAR VENTANA WINDOWS POR TEMA
@@ -10306,14 +8956,6 @@ body[data-theme="oficina"] .ai-practice-desc {
   font-family: 'Segoe UI', sans-serif;
 }
 
-body[data-theme="oficina"] .ai-personality-select {
-  background: #ffffff;
-  color: #1f1f1f;
-  border: 1px solid #d1d1d1;
-  border-radius: 4px;
-  font-family: 'Segoe UI', sans-serif;
-}
-
 body[data-theme="oficina"] #play-ai-btn {
   background: #2563eb !important;
   color: #ffffff !important;
@@ -10327,20 +8969,6 @@ body[data-theme="oficina"] .lobby-rules-btn {
   border: 1px solid #d1d1d1 !important;
   border-radius: 4px !important;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important;
-}
-
-body[data-theme="oficina"] .emote-bar {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 6px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
-}
-
-body[data-theme="oficina"] .emote-btn {
-  background: #f8fafc;
-  color: #1f1f1f;
-  border: 1px solid #e2e8f0;
-  border-radius: 4px;
 }
 
 body[data-theme="oficina"] .crowd-pancarta .pancarta-cloth {
@@ -10583,80 +9211,1990 @@ body[data-theme="oscuro"] .heatmap-legend {
    BOTÓN KO-FI EN TEMAS RETRO (PC FÚTBOL / SENSIBLE) Y OFICINA
    ========================================================= */
 body[data-theme="pcfutbol"] .kofi-pill-btn {
-  background: #c0c0c0;
-  color: #000080 !important;
-  border: 2px outset #ffffff !important;
+  background: linear-gradient(180deg, #ff5252 0%, #d92638 62%, #b91c1c 100%);
+  color: #ffffff !important;
+  border-top: 2px solid #ffe08a !important;
+  border-left: 2px solid #ffe08a !important;
+  border-right: 2px solid #5c0d14 !important;
+  border-bottom: 2px solid #5c0d14 !important;
   border-radius: 0 !important;
-  box-shadow: none !important;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.45) !important;
   font-family: 'VT323', monospace !important;
-  font-size: 1.05rem !important;
-  text-shadow: none !important;
+  font-size: 1.08rem !important;
+  letter-spacing: 0.02em;
+  text-shadow: 1px 1px 0 #550000 !important;
 }
 
 body[data-theme="pcfutbol"] .kofi-pill-btn:hover {
-  background: #d4d4d4;
-  transform: none;
+  background: linear-gradient(180deg, #ff6b35 0%, #ef4444 62%, #c81e1e 100%);
+  transform: translateY(-1px);
+  box-shadow: 2px 3px 0 rgba(0, 0, 0, 0.55) !important;
 }
 
 body[data-theme="pcfutbol"] .kofi-pill-btn:active {
-  border-style: inset !important;
+  border-top: 2px solid #5c0d14 !important;
+  border-left: 2px solid #5c0d14 !important;
+  border-right: 2px solid #ffe08a !important;
+  border-bottom: 2px solid #ffe08a !important;
   transform: none;
 }
 
 body[data-theme="pcfutbol"] .kofi-support-row {
-  border-top-color: #808080 !important;
+  background: #f5e6d8;
+  border: 2px dashed #b91c1c !important;
+  border-radius: 0;
 }
 
-body[data-theme="pcfutbol5"] .kofi-pill-btn {
-  background: #08281a;
-  color: #d4af37 !important;
-  border: 2px outset #d4af37 !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  font-family: 'VT323', monospace !important;
-  font-size: 1.05rem !important;
-}
-
-body[data-theme="pcfutbol5"] .kofi-pill-btn:hover {
-  background: #0d3822;
-  transform: none;
-}
-
-body[data-theme="pcfutbol5"] .kofi-pill-btn:active {
-  border-style: inset !important;
-  transform: none;
+body[data-theme="pcfutbol"] .kofi-support-note {
+  color: #7f1d1d;
 }
 
 body[data-theme="sensible"] .kofi-pill-btn {
-  background: #000000;
-  color: #ffcc00 !important;
+  background: linear-gradient(180deg, #ff4433 0%, #cc2200 100%);
+  color: #ffffff !important;
   border: 2px solid #ffcc00 !important;
   border-radius: 0 !important;
-  box-shadow: 3px 3px 0 #ffcc00 !important;
+  box-shadow: 3px 3px 0 #000000 !important;
   font-family: 'Press Start 2P', monospace !important;
-  font-size: 0.65rem !important;
-  text-shadow: none !important;
+  font-size: 0.62rem !important;
+  text-shadow: 1px 1px 0 #000000 !important;
 }
 
 body[data-theme="sensible"] .kofi-pill-btn:hover {
-  background: #ffcc00;
-  color: #000000 !important;
-  transform: translate(2px, 2px);
-  box-shadow: 1px 1px 0 #000000 !important;
+  background: linear-gradient(180deg, #ff6b35 0%, #e11d48 100%);
+  color: #fffbeb !important;
+  transform: translate(1px, 1px);
+  box-shadow: 2px 2px 0 #000000 !important;
+}
+
+body[data-theme="sensible"] .kofi-support-row {
+  background: #001144;
+  border: 2px dashed #ffcc00 !important;
+  border-radius: 0;
+}
+
+body[data-theme="sensible"] .kofi-support-note {
+  color: #ffff88;
 }
 
 body[data-theme="oficina"] .kofi-pill-btn {
-  background: #ffffff;
-  color: #1f1f1f !important;
-  border: 1px solid #d1d1d1 !important;
+  background: linear-gradient(135deg, #e74856 0%, #ea580c 100%);
+  color: #ffffff !important;
+  border: 1px solid #c4314b !important;
   border-radius: 4px !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
+  box-shadow: 0 2px 6px rgba(231, 72, 86, 0.28) !important;
   font-family: 'Segoe UI', sans-serif !important;
   font-size: 0.82rem !important;
+  font-weight: 700 !important;
+  text-shadow: none !important;
 }
 
 body[data-theme="oficina"] .kofi-pill-btn:hover {
-  background: #f5f5f5;
-  border-color: #8a8a8a !important;
+  background: linear-gradient(135deg, #d13438 0%, #c2410c 100%);
+  border-color: #a4262c !important;
+  box-shadow: 0 4px 10px rgba(231, 72, 86, 0.36) !important;
   transform: translateY(-1px);
+}
+
+body[data-theme="oficina"] .kofi-support-row {
+  background: #fdf3f4;
+  border: 1.5px dashed #e74856;
+  border-radius: 8px;
+}
+
+body[data-theme="oficina"] .kofi-support-note {
+  color: #8f1d2c;
+}
+
+/* =========================================================
+   OCULTACIÓN REVERSIBLE DE PLACEHOLDERS ADSENSE (B3)
+   ========================================================= */
+body[data-ad-placeholders="hidden"] .ad-slot-container:not(.ad-slot-active) {
+  display: none !important;
+}
+
+body[data-ad-placeholders="hidden"] .lobby-col-right {
+  grid-template-columns: 1fr !important;
+}
+
+/* =========================================================
+   BOTÓN DIRECTO EN ALERTA DE PARTIDO DE TORNEO (C3)
+   ========================================================= */
+.tourney-alert-play-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .tourney-match-alert {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .tourney-alert-play-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* =========================================================
+   MODAL LEGAL: PESTAÑAS, TABLA DE ALMACENAMIENTO Y BORRADO
+   ========================================================= */
+.legal-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.85rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 2px solid rgba(148, 163, 184, 0.35);
+}
+
+.legal-tab-btn {
+  flex: 1 1 auto;
+  min-width: 120px;
+  padding: 0.48rem 0.7rem;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
+  background: #f1f5f9;
+  color: #1e293b;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.legal-tab-btn:hover {
+  background: #e2e8f0;
+}
+
+.legal-tab-btn.active {
+  background: #0284c7;
+  border-color: #0369a1;
+  color: #ffffff;
+}
+
+.legal-tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.legal-tab-panel.hidden {
+  display: none;
+}
+
+.legal-modal-content ul {
+  margin: 0;
+  padding-left: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.legal-modal-content code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.78em;
+  padding: 0.08rem 0.28rem;
+  border-radius: 4px;
+  background: rgba(148, 163, 184, 0.2);
+  color: inherit;
+  word-break: break-word;
+}
+
+.legal-updated-note {
+  font-size: 0.76rem;
+  font-style: italic;
+  opacity: 0.85;
+  margin-top: 0.2rem;
+}
+
+.legal-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.legal-storage-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+
+.legal-storage-table th,
+.legal-storage-table td {
+  border: 1px solid #cbd5e1;
+  padding: 0.42rem 0.48rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.legal-storage-table th {
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.legal-clear-data-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1.5px dashed #94a3b8;
+  border-radius: 8px;
+  background: rgba(148, 163, 184, 0.12);
+}
+
+.legal-clear-btn {
+  align-self: flex-start;
+  font-size: 0.8rem;
+  padding: 0.5rem 0.85rem;
+}
+
+/* --- Tema PC Penaltazo 4.0 (Windows 95) --- */
+body[data-theme="pcfutbol"] .legal-tabs {
+  border-bottom: 2px solid #808080;
+}
+
+body[data-theme="pcfutbol"] .legal-tab-btn {
+  background: #c0c0c0;
+  color: #000000;
+  border-radius: 0 !important;
+  border-top: 2px solid #ffffff;
+  border-left: 2px solid #ffffff;
+  border-right: 2px solid #404040;
+  border-bottom: 2px solid #404040;
+}
+
+body[data-theme="pcfutbol"] .legal-tab-btn:hover {
+  background: #d4d0c8;
+}
+
+body[data-theme="pcfutbol"] .legal-tab-btn.active {
+  background: #000080;
+  color: #ffcc00;
+  border-top: 2px solid #404040;
+  border-left: 2px solid #404040;
+  border-right: 2px solid #ffffff;
+  border-bottom: 2px solid #ffffff;
+}
+
+body[data-theme="pcfutbol"] .legal-modal-content {
+  color: #111111;
+}
+
+body[data-theme="pcfutbol"] .legal-modal-content h3 {
+  color: #000080;
+}
+
+body[data-theme="pcfutbol"] .legal-modal-content a {
+  color: #000080;
+}
+
+body[data-theme="pcfutbol"] .legal-modal-content code {
+  background: #e5e5e5;
+  color: #000000;
+  border-radius: 0;
+}
+
+body[data-theme="pcfutbol"] .legal-storage-table {
+  background: #ffffff;
+  color: #000000;
+}
+
+body[data-theme="pcfutbol"] .legal-storage-table th {
+  background: #c0c0c0;
+  color: #000080;
+  border-color: #808080;
+}
+
+body[data-theme="pcfutbol"] .legal-storage-table td {
+  border-color: #808080;
+}
+
+body[data-theme="pcfutbol"] .legal-clear-data-box {
+  background: #d4d0c8;
+  border: 2px inset #808080;
+  border-radius: 0;
+  color: #000000;
+}
+
+body[data-theme="pcfutbol"] .legal-clear-btn {
+  background: #c0c0c0;
+  color: #000000;
+  border-radius: 0 !important;
+  border-top: 2px solid #ffffff;
+  border-left: 2px solid #ffffff;
+  border-right: 2px solid #404040;
+  border-bottom: 2px solid #404040;
+}
+
+/* --- Tema Sensible Penaltazo (Amiga 16-bit) --- */
+body[data-theme="sensible"] .legal-tabs {
+  border-bottom: 2px dashed #ffcc00;
+}
+
+body[data-theme="sensible"] .legal-tab-btn {
+  background: #001144;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  border-radius: 0 !important;
+}
+
+body[data-theme="sensible"] .legal-tab-btn:hover {
+  background: #002a80;
+}
+
+body[data-theme="sensible"] .legal-tab-btn.active {
+  background: #ffcc00;
+  color: #000000;
+  border-color: #ffffff;
+}
+
+body[data-theme="sensible"] .legal-modal-content a {
+  color: #ffcc00;
+}
+
+body[data-theme="sensible"] .legal-modal-content code {
+  background: #001144;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 0;
+}
+
+body[data-theme="sensible"] .legal-storage-table {
+  background: #001144;
+  color: #ffff88;
+}
+
+body[data-theme="sensible"] .legal-storage-table th {
+  background: #000b2e;
+  color: #ffffff;
+  border-color: #ffcc00;
+}
+
+body[data-theme="sensible"] .legal-storage-table td {
+  border-color: #ffcc00;
+}
+
+body[data-theme="sensible"] .legal-clear-data-box {
+  background: #001144;
+  border: 2px solid #ffcc00;
+  border-radius: 0;
+  color: #ffff88;
+}
+
+body[data-theme="sensible"] .legal-clear-btn {
+  background: #aa0000;
+  color: #ffcc00;
+  border: 2px solid #ffffff;
+  border-radius: 0 !important;
+}
+
+/* --- Tema Oscuro --- */
+body[data-theme="oscuro"] .legal-tabs {
+  border-bottom: 1px solid #334155;
+}
+
+body[data-theme="oscuro"] .legal-tab-btn {
+  background: #0f172a;
+  color: #cbd5e1;
+  border-color: #334155;
+}
+
+body[data-theme="oscuro"] .legal-tab-btn:hover {
+  background: #1e293b;
+  color: #f8fafc;
+}
+
+body[data-theme="oscuro"] .legal-tab-btn.active {
+  background: #facc15;
+  color: #0f172a;
+  border-color: #facc15;
+}
+
+body[data-theme="oscuro"] .legal-modal-content a {
+  color: #38bdf8;
+}
+
+body[data-theme="oscuro"] .legal-modal-content code {
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid #334155;
+}
+
+body[data-theme="oscuro"] .legal-storage-table {
+  background: #0f172a;
+  color: #cbd5e1;
+}
+
+body[data-theme="oscuro"] .legal-storage-table th {
+  background: #1e293b;
+  color: #f8fafc;
+  border-color: #334155;
+}
+
+body[data-theme="oscuro"] .legal-storage-table td {
+  border-color: #334155;
+}
+
+body[data-theme="oscuro"] .legal-clear-data-box {
+  background: rgba(15, 23, 42, 0.75);
+  border-color: #475569;
+  color: #cbd5e1;
+}
+
+body[data-theme="oscuro"] .legal-clear-btn {
+  background: #1e293b;
+  color: #facc15;
+  border: 1.5px solid #facc15;
+}
+
+/* --- Tema Claro --- */
+body[data-theme="claro"] .legal-tabs {
+  border-bottom: 1.5px solid #cbd5e1;
+}
+
+body[data-theme="claro"] .legal-tab-btn {
+  background: #f8fafc;
+  color: #334155;
+  border-color: #cbd5e1;
+}
+
+body[data-theme="claro"] .legal-tab-btn.active {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #0369a1;
+}
+
+body[data-theme="claro"] .legal-modal-content {
+  color: #334155;
+}
+
+body[data-theme="claro"] .legal-modal-content h3 {
+  color: #0f172a;
+}
+
+body[data-theme="claro"] .legal-storage-table {
+  background: #f8fafc;
+  color: #334155;
+}
+
+body[data-theme="claro"] .legal-storage-table th {
+  background: #e2e8f0;
+  color: #0f172a;
+  border-color: #cbd5e1;
+}
+
+body[data-theme="claro"] .legal-storage-table td {
+  border-color: #cbd5e1;
+}
+
+body[data-theme="claro"] .legal-clear-data-box {
+  background: #f8fafc;
+  border-color: #94a3b8;
+  color: #334155;
+}
+
+body[data-theme="claro"] .legal-clear-btn {
+  background: #ffffff;
+  color: #0f172a;
+  border: 1.5px solid #0284c7;
+}
+
+/* --- Tema Oficina (Fluent) --- */
+body[data-theme="oficina"] .legal-tabs {
+  border-bottom: 1px solid #d1d1d1;
+}
+
+body[data-theme="oficina"] .legal-tab-btn {
+  background: #f3f2f1;
+  color: #201f1e;
+  border: 1px solid #d1d1d1;
+  border-radius: 4px;
+}
+
+body[data-theme="oficina"] .legal-tab-btn:hover {
+  background: #edebe9;
+}
+
+body[data-theme="oficina"] .legal-tab-btn.active {
+  background: #005fb8;
+  color: #ffffff;
+  border-color: #005fb8;
+}
+
+body[data-theme="oficina"] #legal-modal .modal-title {
+  color: #201f1e;
+}
+
+body[data-theme="oficina"] .legal-modal-content {
+  color: #323130;
+}
+
+body[data-theme="oficina"] .legal-modal-content h3 {
+  color: #201f1e;
+}
+
+body[data-theme="oficina"] .legal-modal-content a {
+  color: #005fb8;
+}
+
+body[data-theme="oficina"] .legal-modal-content code {
+  background: #f3f2f1;
+  color: #201f1e;
+}
+
+body[data-theme="oficina"] .legal-storage-table {
+  background: #ffffff;
+  color: #201f1e;
+}
+
+body[data-theme="oficina"] .legal-storage-table th {
+  background: #f3f2f1;
+  color: #201f1e;
+  border-color: #d1d1d1;
+}
+
+body[data-theme="oficina"] .legal-storage-table td {
+  border-color: #d1d1d1;
+}
+
+body[data-theme="oficina"] .legal-clear-data-box {
+  background: #f3f2f1;
+  border: 1px solid #d1d1d1;
+  border-radius: 4px;
+  color: #201f1e;
+}
+
+body[data-theme="oficina"] .legal-clear-btn {
+  background: #ffffff;
+  color: #201f1e;
+  border: 1px solid #8a8886;
+  border-radius: 4px;
+}
+
+@media (max-width: 640px) {
+  .legal-modal-card {
+    padding: 1rem 0.9rem;
+  }
+
+  .legal-tabs {
+    gap: 0.3rem;
+  }
+
+  .legal-tab-btn {
+    min-width: 0;
+    flex: 1 1 calc(33.33% - 0.25rem);
+    font-size: 0.7rem;
+    padding: 0.44rem 0.35rem;
+    line-height: 1.2;
+  }
+
+  .legal-storage-table {
+    font-size: 0.7rem;
+  }
+
+  .legal-storage-table th,
+  .legal-storage-table td {
+    padding: 0.34rem 0.32rem;
+  }
+
+  .legal-clear-btn {
+    width: 100%;
+    align-self: stretch;
+    justify-content: center;
+  }
+}
+
+/* =========================================================
+   BANNER DE CONSENTIMIENTO DE COOKIES (1ª CAPA AEPD)
+   Y PANEL DE CONTROL EN "COOKIES Y DATOS"
+   ========================================================= */
+.cookie-banner {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 90;
+  padding: 0.75rem;
+  pointer-events: none;
+}
+
+.cookie-banner.hidden {
+  display: none !important;
+}
+
+.cookie-banner-inner {
+  pointer-events: auto;
+  max-width: 960px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+  padding: 0.85rem 1.05rem;
+  border-radius: 12px;
+  border: 2px solid #0f172a;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.28);
+}
+
+.cookie-banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.cookie-banner-text strong {
+  font-size: 0.86rem;
+}
+
+.cookie-banner-text p {
+  margin: 0;
+}
+
+.cookie-banner-link {
+  background: none;
+  border: none;
+  padding: 0;
+  margin-left: 0.2rem;
+  font: inherit;
+  font-weight: 800;
+  text-decoration: underline;
+  color: #0284c7;
+  cursor: pointer;
+}
+
+.cookie-banner-actions {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.cookie-banner-btn {
+  cursor: pointer;
+  font-family: inherit;
+}
+
+/* Igual peso visual, tamaño y contraste para Aceptar y Rechazar (Guía AEPD) */
+.cookie-banner-btn-equal {
+  min-width: 142px;
+  padding: 0.58rem 0.9rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1.2;
+  border-radius: 8px;
+  border: 2px solid #0f172a;
+  background: #f1f5f9;
+  color: #0f172a;
+  transition: transform 0.1s ease, filter 0.15s ease;
+}
+
+.cookie-banner-btn-equal:hover {
+  filter: brightness(0.95);
+}
+
+.cookie-banner-btn-equal:active {
+  transform: translateY(1px);
+}
+
+.legal-consent-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.75rem;
+  border: 1.5px solid #94a3b8;
+  border-radius: 8px;
+  background: rgba(148, 163, 184, 0.12);
+}
+
+.legal-consent-status-row {
+  margin: 0;
+  font-size: 0.82rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.consent-status-badge {
+  display: inline-block;
+  padding: 0.16rem 0.45rem;
+  border-radius: 6px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  border: 1px solid currentColor;
+}
+
+.consent-status-badge.status-pending {
+  color: #92400e;
+  background: #fef3c7;
+}
+
+.consent-status-badge.status-granted {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.consent-status-badge.status-denied {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+.legal-consent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.legal-consent-btn {
+  flex: 1 1 180px;
+  padding: 0.54rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  border-radius: 8px;
+  border: 2px solid #475569;
+  background: #f8fafc;
+  color: #0f172a;
+  cursor: pointer;
+  justify-content: center;
+}
+
+.legal-consent-btn.active {
+  border-color: #0284c7;
+  background: #0284c7;
+  color: #ffffff;
+}
+
+/* --- Tema PC Penaltazo 4.0 (Windows 95) --- */
+body[data-theme="pcfutbol"] .cookie-banner-inner {
+  background: #c0c0c0;
+  color: #000000;
+  border-radius: 0;
+  border-top: 2px solid #ffffff;
+  border-left: 2px solid #ffffff;
+  border-right: 2px solid #404040;
+  border-bottom: 2px solid #404040;
+  box-shadow: 0 -3px 12px rgba(0, 0, 0, 0.45);
+}
+
+body[data-theme="pcfutbol"] .cookie-banner-link {
+  color: #000080;
+}
+
+body[data-theme="pcfutbol"] .cookie-banner-btn-equal,
+body[data-theme="pcfutbol"] .legal-consent-btn {
+  background: #d4d0c8;
+  color: #000000;
+  border-radius: 0 !important;
+  border-top: 2px solid #ffffff;
+  border-left: 2px solid #ffffff;
+  border-right: 2px solid #404040;
+  border-bottom: 2px solid #404040;
+}
+
+body[data-theme="pcfutbol"] .legal-consent-btn.active {
+  background: #000080;
+  color: #ffcc00;
+  border-top: 2px solid #404040;
+  border-left: 2px solid #404040;
+  border-right: 2px solid #ffffff;
+  border-bottom: 2px solid #ffffff;
+}
+
+body[data-theme="pcfutbol"] .legal-consent-box {
+  background: #d4d0c8;
+  border: 2px inset #808080;
+  border-radius: 0;
+  color: #000000;
+}
+
+/* --- Tema Sensible Penaltazo (Amiga 16-bit) --- */
+body[data-theme="sensible"] .cookie-banner-inner {
+  background: #001144;
+  color: #ffffff;
+  border-radius: 0;
+  border: 3px solid #ffcc00;
+  box-shadow: 0 -4px 0 #000000;
+}
+
+body[data-theme="sensible"] .cookie-banner-link {
+  color: #ffcc00;
+}
+
+body[data-theme="sensible"] .cookie-banner-btn-equal,
+body[data-theme="sensible"] .legal-consent-btn {
+  background: #002266;
+  color: #ffffff;
+  border: 2px solid #ffcc00;
+  border-radius: 0 !important;
+}
+
+body[data-theme="sensible"] .legal-consent-btn.active {
+  background: #ffcc00;
+  color: #000000;
+  border-color: #ffffff;
+}
+
+body[data-theme="sensible"] .legal-consent-box {
+  background: #001144;
+  border: 2px solid #ffcc00;
+  border-radius: 0;
+  color: #ffff88;
+}
+
+/* --- Tema Oscuro --- */
+body[data-theme="oscuro"] .cookie-banner-inner {
+  background: #1e293b;
+  color: #f8fafc;
+  border: 2px solid #475569;
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.55);
+}
+
+body[data-theme="oscuro"] .cookie-banner-link {
+  color: #38bdf8;
+}
+
+body[data-theme="oscuro"] .cookie-banner-btn-equal,
+body[data-theme="oscuro"] .legal-consent-btn {
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1.5px solid #94a3b8;
+}
+
+body[data-theme="oscuro"] .legal-consent-btn.active {
+  background: #facc15;
+  color: #0f172a;
+  border-color: #facc15;
+}
+
+body[data-theme="oscuro"] .legal-consent-box {
+  background: rgba(15, 23, 42, 0.75);
+  border-color: #475569;
+  color: #cbd5e1;
+}
+
+body[data-theme="oscuro"] .consent-status-badge.status-pending {
+  color: #fde68a;
+  background: #78350f;
+}
+
+body[data-theme="oscuro"] .consent-status-badge.status-granted {
+  color: #bbf7d0;
+  background: #14532d;
+}
+
+body[data-theme="oscuro"] .consent-status-badge.status-denied {
+  color: #fecaca;
+  background: #7f1d1d;
+}
+
+/* --- Tema Claro --- */
+body[data-theme="claro"] .cookie-banner-inner {
+  background: #ffffff;
+  color: #0f172a;
+  border: 2px solid #cbd5e1;
+}
+
+body[data-theme="claro"] .cookie-banner-link {
+  color: #0369a1;
+}
+
+body[data-theme="claro"] .cookie-banner-btn-equal,
+body[data-theme="claro"] .legal-consent-btn {
+  background: #f8fafc;
+  color: #0f172a;
+  border: 1.5px solid #475569;
+}
+
+body[data-theme="claro"] .legal-consent-btn.active {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #0369a1;
+}
+
+body[data-theme="claro"] .legal-consent-box {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+/* --- Tema Oficina (Fluent) --- */
+body[data-theme="oficina"] .cookie-banner-inner {
+  background: #ffffff;
+  color: #201f1e;
+  border: 1px solid #d1d1d1;
+  border-radius: 6px;
+  box-shadow: 0 -2px 16px rgba(0, 0, 0, 0.12);
+}
+
+body[data-theme="oficina"] .cookie-banner-link {
+  color: #005fb8;
+}
+
+body[data-theme="oficina"] .cookie-banner-btn-equal,
+body[data-theme="oficina"] .legal-consent-btn {
+  background: #f3f2f1;
+  color: #201f1e;
+  border: 1px solid #8a8886;
+  border-radius: 4px;
+}
+
+body[data-theme="oficina"] .legal-consent-btn.active {
+  background: #005fb8;
+  color: #ffffff;
+  border-color: #005fb8;
+}
+
+body[data-theme="oficina"] .legal-consent-box {
+  background: #f3f2f1;
+  border: 1px solid #d1d1d1;
+  border-radius: 4px;
+  color: #201f1e;
+}
+
+@media (max-width: 640px) {
+  .cookie-banner {
+    padding: 0.5rem;
+  }
+
+  .cookie-banner-inner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.65rem;
+    padding: 0.78rem 0.85rem;
+  }
+
+  .cookie-banner-text {
+    font-size: 0.75rem;
+  }
+
+  .cookie-banner-actions {
+    width: 100%;
+    display: flex;
+    gap: 0.45rem;
+  }
+
+  .cookie-banner-btn-equal {
+    min-width: 0;
+    flex: 1 1 50%;
+    padding: 0.56rem 0.45rem;
+    font-size: 0.76rem;
+    text-align: center;
+  }
+
+  .legal-consent-actions {
+    flex-direction: column;
+  }
+
+  .legal-consent-btn {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+}
+
+/* =========================================================
+   MODOS DESTACADOS EN LOBBY: DUELO 1 VS 1 Y TORNEO
+   ========================================================= */
+.btn-competition-option.btn-featured-mode {
+  position: relative;
+  overflow: hidden;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0.28rem !important;
+  min-height: 88px !important;
+  padding: 0.85rem 1.05rem !important;
+  border-radius: 16px !important;
+  transition: transform 0.16s ease, box-shadow 0.18s ease, filter 0.16s ease;
+}
+
+.btn-competition-option.btn-featured-mode::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.24) 48%,
+    transparent 74%
+  );
+  transform: translateX(-130%);
+  transition: transform 0.55s ease;
+  pointer-events: none;
+}
+
+.btn-competition-option.btn-featured-mode:hover:not(:disabled)::after {
+  transform: translateX(130%);
+}
+
+.featured-mode-top {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42rem;
+  flex-wrap: wrap;
+}
+
+.btn-competition-option.btn-featured-mode .btn-icon {
+  font-size: 1.55rem !important;
+  line-height: 1;
+}
+
+.featured-mode-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.52rem;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: rgba(15, 23, 42, 0.22);
+  color: inherit;
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  line-height: 1.2;
+}
+
+.btn-competition-option.btn-featured-mode .btn-text {
+  font-size: 1.12rem !important;
+  font-weight: 900 !important;
+  line-height: 1.15;
+}
+
+.featured-mode-sub {
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1.2;
+  opacity: 0.92;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.btn-featured-duel {
+  background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 52%, #1d4ed8 100%) !important;
+  color: #ffffff !important;
+  border: 3px solid #0f172a !important;
+  box-shadow: 0 6px 0 #0f172a, 0 12px 24px rgba(2, 132, 199, 0.36) !important;
+}
+
+.btn-featured-duel:hover:not(:disabled) {
+  transform: translateY(-2px);
+  filter: brightness(1.05);
+  box-shadow: 0 8px 0 #0f172a, 0 16px 28px rgba(2, 132, 199, 0.48) !important;
+}
+
+.btn-featured-tourney {
+  background: linear-gradient(135deg, #fde047 0%, #f59e0b 55%, #ea580c 100%) !important;
+  color: #0f172a !important;
+  border: 3px solid #0f172a !important;
+  box-shadow: 0 6px 0 #78350f, 0 12px 24px rgba(245, 158, 11, 0.4) !important;
+}
+
+.btn-featured-tourney:hover:not(:disabled) {
+  transform: translateY(-2px);
+  filter: brightness(1.04);
+  box-shadow: 0 8px 0 #78350f, 0 16px 28px rgba(245, 158, 11, 0.52) !important;
+}
+
+.btn-featured-tourney .featured-mode-badge {
+  background: rgba(15, 23, 42, 0.14);
+  border-color: rgba(15, 23, 42, 0.32);
+  color: #0f172a;
+}
+
+.btn-competition-option.btn-async-compact {
+  min-height: 42px !important;
+  padding: 0.52rem 0.9rem !important;
+  font-size: 0.84rem !important;
+  border-radius: 11px !important;
+  opacity: 0.92;
+}
+
+.btn-competition-option.btn-async-compact:hover:not(:disabled) {
+  opacity: 1;
+}
+
+/* --- Tema PC Penaltazo 4.0 (Windows 95 / Dinamic) --- */
+body[data-theme="pcfutbol"] .btn-competition-option.btn-featured-mode {
+  border-radius: 0 !important;
+  border-top: 3px solid #ffffff !important;
+  border-left: 3px solid #ffffff !important;
+  border-right: 3px solid #202020 !important;
+  border-bottom: 3px solid #202020 !important;
+  outline: 2px solid #ffcc00;
+  outline-offset: -5px;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55) !important;
+}
+
+body[data-theme="pcfutbol"] .btn-featured-duel {
+  background: linear-gradient(180deg, #0033bb 0%, #000080 100%) !important;
+  color: #ffcc00 !important;
+}
+
+body[data-theme="pcfutbol"] .btn-featured-tourney {
+  background: linear-gradient(180deg, #007a1f 0%, #004d12 100%) !important;
+  color: #ffcc00 !important;
+}
+
+body[data-theme="pcfutbol"] .btn-featured-mode .featured-mode-badge {
+  background: #ffcc00;
+  color: #000000;
+  border: 1px solid #000000;
+  border-radius: 0;
+  font-family: 'Montserrat', sans-serif;
+}
+
+body[data-theme="pcfutbol"] .btn-featured-mode .featured-mode-sub {
+  color: #f8fafc;
+  opacity: 0.95;
+}
+
+body[data-theme="pcfutbol"] .btn-competition-option.btn-async-compact {
+  background: #4b1d52 !important;
+  color: #f3e8ff !important;
+  border-radius: 0 !important;
+  border-top: 2px solid #ffffff !important;
+  border-left: 2px solid #ffffff !important;
+  border-right: 2px solid #404040 !important;
+  border-bottom: 2px solid #404040 !important;
+  box-shadow: none !important;
+}
+
+/* --- Tema Sensible Penaltazo (Amiga 16-bit) --- */
+body[data-theme="sensible"] .btn-competition-option.btn-featured-mode {
+  border-radius: 0 !important;
+  border: 4px solid #ffcc00 !important;
+  box-shadow: 5px 5px 0 #000000 !important;
+}
+
+body[data-theme="sensible"] .btn-featured-duel {
+  background: #0055dd !important;
+  color: #ffffff !important;
+}
+
+body[data-theme="sensible"] .btn-featured-tourney {
+  background: #c97a00 !important;
+  color: #ffffff !important;
+}
+
+body[data-theme="sensible"] .btn-competition-option.btn-featured-mode .btn-text {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 0.78rem !important;
+  line-height: 1.35;
+  color: #ffcc00;
+}
+
+body[data-theme="sensible"] .btn-featured-mode .featured-mode-badge {
+  font-family: 'VT323', monospace;
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  background: #001144;
+  color: #ffcc00;
+  border: 2px solid #ffffff;
+  border-radius: 0;
+  text-shadow: none !important;
+}
+
+body[data-theme="sensible"] .btn-featured-mode .featured-mode-sub {
+  font-family: 'VT323', monospace;
+  font-size: 1rem;
+  color: #ffffaa;
+  text-shadow: 1px 1px 0 #000000 !important;
+}
+
+body[data-theme="sensible"] .btn-competition-option.btn-async-compact {
+  background: #550066 !important;
+  border: 2px solid #ffffff !important;
+  box-shadow: 3px 3px 0 #000000 !important;
+}
+
+/* --- Tema Oscuro --- */
+body[data-theme="oscuro"] .btn-featured-duel {
+  background: linear-gradient(135deg, #0ea5e9 0%, #0369a1 100%) !important;
+  color: #ffffff !important;
+  border: 2px solid #38bdf8 !important;
+  box-shadow: 0 6px 22px rgba(14, 165, 233, 0.38) !important;
+}
+
+body[data-theme="oscuro"] .btn-featured-tourney {
+  background: linear-gradient(135deg, #f59e0b 0%, #b45309 100%) !important;
+  color: #ffffff !important;
+  border: 2px solid #fde047 !important;
+  box-shadow: 0 6px 22px rgba(245, 158, 11, 0.38) !important;
+}
+
+body[data-theme="oscuro"] .btn-featured-mode .featured-mode-badge {
+  background: rgba(2, 6, 23, 0.45);
+  color: #f8fafc;
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+body[data-theme="oscuro"] .btn-competition-option.btn-async-compact {
+  background: rgba(107, 33, 168, 0.55) !important;
+  border: 1px solid #a855f7 !important;
+  color: #e9d5ff !important;
+  box-shadow: none !important;
+}
+
+/* --- Tema Claro --- */
+body[data-theme="claro"] .btn-featured-duel {
+  background: linear-gradient(135deg, #0284c7 0%, #1d4ed8 100%) !important;
+  color: #ffffff !important;
+  border: 2px solid #0369a1 !important;
+  box-shadow: 0 8px 20px rgba(2, 132, 199, 0.32) !important;
+}
+
+body[data-theme="claro"] .btn-featured-tourney {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important;
+  color: #ffffff !important;
+  border: 2px solid #b45309 !important;
+  box-shadow: 0 8px 20px rgba(217, 119, 6, 0.32) !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2) !important;
+}
+
+body[data-theme="claro"] .btn-featured-tourney .featured-mode-badge {
+  background: rgba(15, 23, 42, 0.22);
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #ffffff;
+}
+
+body[data-theme="claro"] .btn-competition-option.btn-async-compact {
+  background: #f5f3ff !important;
+  color: #6d28d9 !important;
+  border: 1.5px solid #c4b5fd !important;
+  box-shadow: none !important;
+}
+
+/* --- Tema Oficina (Fluent) --- */
+body[data-theme="oficina"] .btn-competition-option.btn-featured-mode {
+  border-radius: 6px !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12) !important;
+}
+
+body[data-theme="oficina"] .btn-featured-duel {
+  background: linear-gradient(135deg, #0067c0 0%, #004e98 100%) !important;
+  color: #ffffff !important;
+  border: 1.5px solid #004578 !important;
+}
+
+body[data-theme="oficina"] .btn-featured-tourney {
+  background: linear-gradient(135deg, #107c10 0%, #0b5a0b 100%) !important;
+  color: #ffffff !important;
+  border: 1.5px solid #094509 !important;
+}
+
+body[data-theme="oficina"] .btn-featured-mode .featured-mode-badge {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.42);
+  border-radius: 4px;
+}
+
+body[data-theme="oficina"] .btn-competition-option.btn-async-compact {
+  background: #f3f2f1 !important;
+  color: #323130 !important;
+  border: 1px solid #c8c6c4 !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+}
+
+body[data-theme="oficina"] .btn-competition-option.btn-async-compact:hover:not(:disabled) {
+  background: #edebe9 !important;
+  border-color: #8a8886 !important;
+}
+
+@media (max-width: 640px) {
+  .btn-competition-option.btn-featured-mode {
+    min-height: 78px !important;
+    padding: 0.75rem 0.85rem !important;
+  }
+
+  .btn-competition-option.btn-featured-mode .btn-text {
+    font-size: 1.02rem !important;
+  }
+
+  .featured-mode-sub {
+    font-size: 0.72rem;
+  }
+
+  body[data-theme="sensible"] .btn-competition-option.btn-featured-mode .btn-text {
+    font-size: 0.7rem !important;
+  }
+}
+
+/* =========================================================
+   BOTÓN KO-FI DESTACADO (CABECERA, FOOTER Y MODALES)
+   ========================================================= */
+.kofi-pill-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.38rem;
+  background: linear-gradient(135deg, #ff4f5a 0%, #ff6b35 55%, #f59e0b 100%);
+  color: #ffffff !important;
+  font-weight: 800;
+  text-decoration: none;
+  border: 2px solid #0f172a;
+  box-shadow: 0 3px 0 #7f1d1d, 0 6px 16px rgba(255, 79, 90, 0.38);
+  white-space: nowrap;
+}
+
+.kofi-pill-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 24%,
+    rgba(255, 255, 255, 0.36) 50%,
+    transparent 76%
+  );
+  transform: translateX(-140%);
+  animation: kofiSheen 5.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes kofiSheen {
+  0%, 76% {
+    transform: translateX(-140%);
+  }
+  96%, 100% {
+    transform: translateX(140%);
+  }
+}
+
+.kofi-cup {
+  display: inline-block;
+  line-height: 1;
+}
+
+.kofi-pill-btn:hover .kofi-cup {
+  animation: kofiCupWiggle 0.45s ease-in-out;
+}
+
+@keyframes kofiCupWiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-14deg); }
+  65% { transform: rotate(12deg); }
+}
+
+.kofi-header-btn {
+  height: 32px;
+  padding: 0 0.72rem;
+  font-size: 0.78rem;
+  flex-shrink: 0;
+}
+
+.kofi-label-short {
+  display: none;
+}
+
+.kofi-footer-btn {
+  font-size: 0.72rem !important;
+  padding: 0.16rem 0.65rem !important;
+}
+
+.kofi-support-row {
+  margin-top: 0.95rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 14px;
+  background: rgba(255, 94, 91, 0.1);
+  border: 2px dashed rgba(255, 94, 91, 0.45);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  text-align: center;
+}
+
+.kofi-support-note {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.25;
+  color: #9f1239;
+}
+
+.kofi-modal-cta {
+  padding: 0.62rem 1.25rem !important;
+  font-size: 0.92rem !important;
+  box-shadow: 0 4px 0 #7f1d1d, 0 10px 22px rgba(255, 79, 90, 0.42);
+  white-space: normal;
+  text-align: center;
+}
+
+/* Ajustes de contraste y tamaño por tema */
+body[data-theme="oscuro"] .kofi-pill-btn {
+  background: linear-gradient(135deg, #ff5e5b 0%, #f97316 100%);
+  border: 1.5px solid #fde047 !important;
+  box-shadow: 0 0 14px rgba(255, 94, 91, 0.55) !important;
+  color: #ffffff !important;
+}
+
+body[data-theme="oscuro"] .kofi-support-row {
+  background: rgba(255, 94, 91, 0.12);
+  border-color: rgba(253, 224, 71, 0.55);
+}
+
+body[data-theme="oscuro"] .kofi-support-note {
+  color: #fef08a;
+}
+
+body[data-theme="claro"] .kofi-pill-btn {
+  border: 1.5px solid #9f1239 !important;
+  box-shadow: 0 4px 14px rgba(255, 79, 90, 0.35) !important;
+}
+
+body[data-theme="claro"] .kofi-support-note {
+  color: #9f1239;
+}
+
+body[data-theme="pcfutbol"] .kofi-header-btn {
+  height: 32px;
+  font-size: 0.98rem !important;
+  padding: 0 0.62rem !important;
+}
+
+body[data-theme="pcfutbol"] .kofi-footer-btn {
+  height: 24px;
+  font-size: 0.9rem !important;
+  line-height: 1;
+  padding: 0 0.62rem !important;
+}
+
+body[data-theme="pcfutbol"] .kofi-modal-cta {
+  font-size: 1.25rem !important;
+  padding: 0.45rem 1.05rem !important;
+}
+
+body[data-theme="sensible"] .kofi-header-btn,
+body[data-theme="sensible"] .kofi-footer-btn {
+  font-family: 'VT323', monospace !important;
+  font-size: 1rem !important;
+  padding: 0 0.58rem !important;
+}
+
+body[data-theme="sensible"] .kofi-footer-btn {
+  height: 24px;
+  font-size: 0.9rem !important;
+  line-height: 1;
+  padding: 0 0.62rem !important;
+}
+
+body[data-theme="sensible"] .kofi-modal-cta {
+  font-size: 0.62rem !important;
+  line-height: 1.45;
+  padding: 0.58rem 0.95rem !important;
+}
+
+body[data-theme="oficina"] .kofi-header-btn {
+  font-size: 0.78rem !important;
+  padding: 0 0.7rem !important;
+}
+
+body[data-theme="oficina"] .kofi-footer-btn {
+  font-size: 0.72rem !important;
+  padding: 0.14rem 0.62rem !important;
+}
+
+body[data-theme="oficina"] .kofi-modal-cta {
+  font-size: 0.88rem !important;
+  padding: 0.58rem 1.2rem !important;
+}
+
+@media (max-width: 640px) {
+  .kofi-label-full {
+    display: none;
+  }
+
+  .kofi-label-short {
+    display: inline;
+  }
+
+  .kofi-header-btn {
+    height: 30px;
+    padding: 0.2rem 0.48rem !important;
+    font-size: 0.7rem !important;
+    gap: 0.24rem;
+    flex-shrink: 0;
+  }
+
+  body[data-theme="pcfutbol"] .kofi-header-btn {
+    font-size: 0.92rem !important;
+    padding: 0 0.42rem !important;
+  }
+
+  body[data-theme="sensible"] .kofi-header-btn {
+    font-size: 0.92rem !important;
+    padding: 0 0.4rem !important;
+  }
+
+  body[data-theme="oficina"] .kofi-header-btn {
+    font-size: 0.7rem !important;
+    padding: 0.18rem 0.46rem !important;
+  }
+
+  .kofi-footer-btn {
+    font-size: 0.68rem !important;
+    padding: 0.16rem 0.52rem !important;
+  }
+
+  .kofi-modal-cta {
+    font-size: 0.82rem !important;
+    padding: 0.56rem 0.95rem !important;
+    width: 100%;
+  }
+}
+
+@media (max-width: 420px) {
+  .app-header {
+    padding: 0.3rem 0.45rem;
+    gap: 0.22rem;
+    flex-wrap: nowrap;
+  }
+
+  .header-logo,
+  body[data-theme] .header-logo {
+    font-size: 1.05rem;
+    gap: 0.18rem;
+    letter-spacing: 0.2px;
+  }
+
+  body[data-theme="sensible"] .header-logo {
+    font-size: 0.72rem;
+    letter-spacing: 0;
+  }
+
+  .logo-ball {
+    font-size: 0.98rem;
+  }
+
+  .header-actions {
+    gap: 0.22rem;
+    flex-wrap: nowrap;
+  }
+
+  .theme-selector-wrapper {
+    flex: 0 1 74px;
+  }
+
+  .theme-select,
+  body[data-theme] .theme-select {
+    max-width: 74px;
+    font-size: 0.65rem;
+    padding: 0.2rem 0.22rem;
+  }
+
+  .icon-btn,
+  body[data-theme] .icon-btn {
+    width: 28px;
+    height: 28px;
+    font-size: 0.85rem;
+  }
+
+  .kofi-header-btn {
+    height: 28px;
+    padding: 0 0.38rem !important;
+    font-size: 0.66rem !important;
+  }
+
+  body[data-theme="pcfutbol"] .kofi-header-btn,
+  body[data-theme="sensible"] .kofi-header-btn {
+    height: 28px;
+    font-size: 0.86rem !important;
+    padding: 0 0.36rem !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kofi-pill-btn::after,
+  .kofi-pill-btn:hover .kofi-cup {
+    animation: none !important;
+  }
+}
+
+/* =========================================================
+   SELECTOR DE TEMA SIEMPRE ACCESIBLE (MÓVIL, MODALES, LANDSCAPE)
+   ========================================================= */
+@media (max-width: 640px) {
+  .modal-overlay {
+    padding: 3.75rem 0.75rem 1rem;
+  }
+
+  .modal-card {
+    max-height: calc(100vh - 4.75rem);
+    max-height: calc(100dvh - 4.75rem);
+  }
+}
+
+@media (max-width: 420px) {
+  .header-room-badge {
+    display: none !important;
+  }
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .modal-overlay {
+    padding: 2.85rem 0.75rem 0.65rem;
+  }
+
+  .modal-card {
+    max-height: calc(100vh - 3.5rem);
+    max-height: calc(100dvh - 3.5rem);
+  }
+
+  .app-header .theme-select,
+  .app-header .kofi-header-btn {
+    height: 28px;
+    font-size: 0.72rem !important;
+    padding: 0.12rem 0.45rem !important;
+  }
+}
+
+/* =========================================================
+   ANIMACIÓN DE CELEBRACIÓN DE CAMPEÓN DE TORNEO
+   ========================================================= */
+.champion-celebration-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+#tournament-champion-modal .champ-card {
+  position: relative;
+  z-index: 2;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+#tournament-champion-modal .champ-card.champ-celebrating {
+  animation: champCardReveal 0.55s cubic-bezier(0.22, 1.28, 0.36, 1) both;
+}
+
+@keyframes champCardReveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.78) translateY(28px);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.03) translateY(-4px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.champion-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 0.35rem;
+}
+
+.champ-trophy-stage {
+  position: relative;
+  width: 132px;
+  height: 132px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 0.35rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.champ-sunburst {
+  position: absolute;
+  inset: -12px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(250, 204, 21, 0.42) 0deg 15deg,
+    rgba(250, 204, 21, 0) 15deg 30deg
+  );
+  -webkit-mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.95) 26%, transparent 72%);
+  mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.95) 26%, transparent 72%);
+  animation: champSunburstSpin 12s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes champSunburstSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.champ-trophy-stage .trophy-bounce {
+  position: relative;
+  z-index: 2;
+  font-size: 4.8rem;
+  line-height: 1;
+  margin-bottom: 0;
+  filter: drop-shadow(0 8px 14px rgba(217, 119, 6, 0.48));
+  animation: champTrophyLift 0.7s cubic-bezier(0.22, 1.35, 0.36, 1) both, bounceTrophy 1.35s 0.7s infinite alternate ease-in-out;
+}
+
+.champ-trophy-stage.trophy-pop .trophy-bounce {
+  animation: champTrophyPop 0.42s ease-out, bounceTrophy 1.35s 0.42s infinite alternate ease-in-out;
+}
+
+@keyframes champTrophyLift {
+  0% {
+    opacity: 0;
+    transform: translateY(34px) scale(0.45) rotate(-14deg);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-10px) scale(1.16) rotate(6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes champTrophyPop {
+  0% { transform: scale(1) rotate(0deg); }
+  40% { transform: scale(1.24) rotate(-8deg); }
+  75% { transform: scale(0.95) rotate(5deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+.champ-sparkle {
+  position: absolute;
+  z-index: 3;
+  font-size: 1.15rem;
+  line-height: 1;
+  pointer-events: none;
+  animation: champSparkleFloat 1.8s ease-in-out infinite;
+}
+
+.champ-sparkle.sp-1 { top: 8px; left: 10px; animation-delay: 0s; }
+.champ-sparkle.sp-2 { top: 6px; right: 12px; animation-delay: 0.45s; }
+.champ-sparkle.sp-3 { bottom: 16px; left: 6px; animation-delay: 0.9s; }
+.champ-sparkle.sp-4 { bottom: 14px; right: 8px; animation-delay: 1.35s; }
+
+@keyframes champSparkleFloat {
+  0%, 100% {
+    opacity: 0.25;
+    transform: scale(0.75) translateY(3px) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.22) translateY(-5px) rotate(18deg);
+  }
+}
+
+.champ-tourney-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.18rem 0.72rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: rgba(245, 158, 11, 0.2);
+  color: #92400e;
+  border: 1.5px solid rgba(217, 119, 6, 0.55);
+  margin-bottom: 0.45rem;
+}
+
+.champion-hero .champ-title {
+  background: linear-gradient(90deg, #b45309 0%, #f59e0b 35%, #fef08a 50%, #d97706 68%, #b45309 100%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 0 rgba(15, 23, 42, 0.22));
+  animation: champTitleShimmer 3.2s linear infinite;
+}
+
+@keyframes champTitleShimmer {
+  0% { background-position: 0% center; }
+  100% { background-position: 220% center; }
+}
+
+.champion-hero .champ-name {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.4rem;
+}
+
+.champ-replay-hint {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #64748b;
+  margin-bottom: 1rem;
+}
+
+.podium-card.podium-animate-1 {
+  animation: champPodiumRise 0.5s 0.18s cubic-bezier(0.22, 1.25, 0.36, 1) both;
+}
+
+.podium-card.podium-animate-2 {
+  animation: champPodiumRise 0.5s 0.32s cubic-bezier(0.22, 1.25, 0.36, 1) both;
+}
+
+@keyframes champPodiumRise {
+  0% {
+    opacity: 0;
+    transform: translateY(22px) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.podium-player-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.38rem;
+  flex-wrap: wrap;
+}
+
+/* --- Overrides por tema para la celebración de campeón --- */
+body[data-theme="pcfutbol"] #tournament-champion-modal .champ-card {
+  background: linear-gradient(180deg, #fffbe6 0%, #d4d0c8 100%);
+  border-radius: 0 !important;
+  border-top: 3px solid #ffffff !important;
+  border-left: 3px solid #ffffff !important;
+  border-right: 3px solid #404040 !important;
+  border-bottom: 3px solid #404040 !important;
+}
+
+body[data-theme="pcfutbol"] .champ-tourney-badge {
+  background: #000080;
+  color: #ffcc00;
+  border: 1px solid #000000;
+  border-radius: 0;
+}
+
+body[data-theme="pcfutbol"] .champion-hero .champ-title {
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  color: #000080;
+  text-shadow: 1px 1px 0 #ffcc00;
+  animation: none;
+}
+
+body[data-theme="pcfutbol"] .champ-replay-hint {
+  color: #333333;
+}
+
+body[data-theme="sensible"] #tournament-champion-modal .champ-card {
+  background: #001144;
+  border: 4px solid #ffcc00 !important;
+  border-radius: 0 !important;
+}
+
+body[data-theme="sensible"] .champ-tourney-badge {
+  background: #aa0000;
+  color: #ffcc00;
+  border: 2px solid #ffffff;
+  border-radius: 0;
+  font-family: 'VT323', monospace;
+  font-size: 1rem;
+}
+
+body[data-theme="sensible"] .champion-hero .champ-title {
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  color: #ffcc00;
+  text-shadow: 3px 3px 0 #000000;
+  animation: none;
+}
+
+body[data-theme="sensible"] .champion-hero .champ-name {
+  color: #ffffff;
+}
+
+body[data-theme="sensible"] .champ-replay-hint {
+  color: #ffff88;
+  font-family: 'VT323', monospace;
+  font-size: 0.95rem;
+}
+
+body[data-theme="oscuro"] #tournament-champion-modal .champ-card {
+  background: radial-gradient(circle at 50% 15%, #33270d 0%, #1e293b 62%, #0f172a 100%);
+  border: 2px solid #facc15;
+}
+
+body[data-theme="oscuro"] .champ-tourney-badge {
+  background: rgba(250, 204, 21, 0.16);
+  color: #fde047;
+  border-color: rgba(250, 204, 21, 0.55);
+}
+
+body[data-theme="oscuro"] .champion-hero .champ-title {
+  background: linear-gradient(90deg, #facc15 0%, #fef08a 45%, #f59e0b 80%, #facc15 100%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+body[data-theme="oscuro"] .champ-replay-hint {
+  color: #94a3b8;
+}
+
+body[data-theme="oficina"] #tournament-champion-modal .champ-card {
+  background: linear-gradient(180deg, #fffdf5 0%, #ffffff 65%);
+  border: 1.5px solid #e0a800;
+  border-radius: 10px;
+}
+
+body[data-theme="oficina"] .champ-tourney-badge {
+  background: #fff4ce;
+  color: #7a4f01;
+  border-color: #e0a800;
+  border-radius: 4px;
+}
+
+@media (max-width: 640px) {
+  .champ-trophy-stage {
+    width: 104px;
+    height: 104px;
+  }
+
+  .champ-trophy-stage .trophy-bounce {
+    font-size: 3.9rem;
+  }
+
+  .champion-hero .champ-name {
+    font-size: 1.32rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #tournament-champion-modal .champ-card.champ-celebrating,
+  .champ-sunburst,
+  .champ-trophy-stage .trophy-bounce,
+  .champ-sparkle,
+  .champion-hero .champ-title,
+  .podium-card.podium-animate-1,
+  .podium-card.podium-animate-2 {
+    animation: none !important;
+  }
 }

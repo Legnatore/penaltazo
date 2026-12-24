@@ -42,20 +42,27 @@ document.addEventListener('DOMContentLoaded', () => {
   const shareTwitterBtn = document.getElementById('share-twitter-btn');
   const shareEmailBtn = document.getElementById('share-email-btn');
   const shareNativeBtn = document.getElementById('share-native-btn');
-  const openSecondTabBtn = document.getElementById('open-second-tab-btn');
   const cancelWaitBtn = document.getElementById('cancel-wait-btn');
   const localIpsContainer = document.getElementById('local-ips-container');
 
   // Elementos del juego (Estadio de penaltis)
   const goalGridContainer = document.getElementById('goal-grid');
   const stadiumArena = document.getElementById('stadium-arena');
-  const confirmChoiceBtn = document.getElementById('confirm-choice-btn');
   const selectedZoneLabel = document.getElementById('selected-zone-label');
   const rivalStatusBadge = document.getElementById('rival-status-badge');
   const myStatusBadge = document.getElementById('my-status-badge');
   const roleInstructions = document.getElementById('role-instructions');
   const soundToggleBtn = document.getElementById('sound-toggle-btn');
   const headerRoomBadge = document.getElementById('header-room-badge');
+
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
 
   // Control de desvanecimiento de carteles cuando ambos han decidido
   let vanishTimeoutId = null;
@@ -119,20 +126,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const asyncSendSmsBtn = document.getElementById('async-send-sms-btn');
   const asyncBackLobbyBtn = document.getElementById('async-back-lobby-btn');
 
-  // Nuevos elementos de partido: H2H, Rey de la Pista, Reloj 12s, Carrusel y Emotes
+  // Nuevos elementos de partido: H2H, Rey de la Pista, Reloj 12s y Carrusel
   const h2hCounterBadge = document.getElementById('h2h-counter-badge');
   const kingQueueBadge = document.getElementById('king-queue-badge');
   const turnTimerBadge = document.getElementById('turn-timer-badge');
   const turnTimerSecondsEl = document.getElementById('turn-timer-seconds');
   const commentatorTextEl = document.getElementById('commentator-text');
-  const emoteBar = document.getElementById('emote-bar');
-  const emoteFloatingBanner = document.getElementById('emote-floating-banner');
-  const aiPersonalitySelect = document.getElementById('ai-personality-select');
-
-  // Elementos de Vitrina de Trofeos e Historial (localStorage)
-  const careerKpiGrid = document.getElementById('career-kpi-grid');
-  const careerTrophiesGrid = document.getElementById('career-trophies-grid');
-  const careerStreakPill = document.getElementById('career-streak-pill');
 
   // Elementos adicionales de navegación de torneo
   const tourneyLeaveBtn = document.getElementById('tourney-leave-btn');
@@ -158,9 +157,26 @@ document.addEventListener('DOMContentLoaded', () => {
   let hasConfirmedChoice = false;
   let isResolvingTurn = false;
   let serverLocalIps = [];
+  let serverPort = null;
   let isInTournament = false;
   let activeTournament = null;
   let myUserId = null;
+  let activeMatchRoomId = null;
+  let gameOverModalTimer = null;
+
+  function getCurrentPlayerName() {
+    return (network && network.playerName) ||
+      (playerNameInput && playerNameInput.value.trim()) ||
+      localStorage.getItem('penaltazo_player_name') ||
+      null;
+  }
+
+  function clearGameOverModalTimer() {
+    if (gameOverModalTimer) {
+      clearTimeout(gameOverModalTimer);
+      gameOverModalTimer = null;
+    }
+  }
 
   // Inicializar Grid y Animador
   goalGrid = new GoalGrid(goalGridContainer, (row, col) => {
@@ -211,6 +227,7 @@ document.addEventListener('DOMContentLoaded', () => {
       network.startTournament(tournamentId);
     },
     onEnterMatch: (tournamentId, roundIndex, matchIndex) => {
+      resetGameScreenForNewMatch();
       network.enterTournamentMatch(tournamentId, roundIndex, matchIndex);
     },
     onBackToLobby: () => {
@@ -218,11 +235,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // Obtener IPs locales del servidor para conexiones por Wi-Fi
+  // Obtener IPs locales y puerto del servidor para conexiones por Wi-Fi
   fetch('/api/info')
     .then(r => r.json())
     .then(data => {
       serverLocalIps = data.localIps || [];
+      if (data && data.port) serverPort = String(data.port);
     })
     .catch(() => {});
 
@@ -233,26 +251,43 @@ document.addEventListener('DOMContentLoaded', () => {
     return cleaned || fallback;
   }
 
-  function encodeAsyncChallengePayload({ p, s, d, k, n }) {
+  function deriveAsyncReserves(shots, dives, count = 3) {
+    const xs = [];
+    const xd = [];
+    for (let i = 0; i < count; i++) {
+      const sVal = Number(shots[i % shots.length]) || 0;
+      const dVal = Number(dives[i % dives.length]) || 0;
+      xs.push((sVal + i * 2 + 1) % 6);
+      xd.push((dVal + i * 5 + 2) % 6);
+    }
+    return { xs, xd };
+  }
+
+  function encodeAsyncChallengePayload({ p, s, d, xs, xd, k, n }) {
     const safeName = sanitizePlayerNickname(p, 'Colega');
-    const sanitizeArr = (arr, fallback = [1, 1, 1, 1, 1]) => {
+    const sanitizeArr = (arr, len = 5, fallback = [1, 1, 1, 1, 1]) => {
       const res = Array.isArray(arr)
-        ? arr.slice(0, 5).map(val => {
+        ? arr.slice(0, len).map(val => {
             const num = Number(val);
             return Number.isInteger(num) && num >= 0 && num <= 5 ? num : 1;
           })
         : [...fallback];
-      while (res.length < 5) res.push(1);
+      while (res.length < len) res.push(1);
       return res;
     };
 
-    const safeShots = sanitizeArr(s, [0, 2, 1, 3, 5]);
-    const safeDives = sanitizeArr(d, [1, 1, 1, 1, 1]);
+    const safeShots = sanitizeArr(s, 5, [0, 2, 1, 3, 5]);
+    const safeDives = sanitizeArr(d, 5, [1, 1, 1, 1, 1]);
+    const derived = deriveAsyncReserves(safeShots, safeDives, 3);
+    const safeExtraShots = Array.isArray(xs) && xs.length > 0 ? sanitizeArr(xs, 3, derived.xs) : derived.xs;
+    const safeExtraDives = Array.isArray(xd) && xd.length > 0 ? sanitizeArr(xd, 3, derived.xd) : derived.xd;
 
     const payload = {
       p: safeName,
       s: safeShots,
-      d: safeDives
+      d: safeDives,
+      xs: safeExtraShots,
+      xd: safeExtraDives
     };
     if (typeof k === 'string' && k.length <= 20) payload.k = k;
     if (Number.isInteger(n) && n >= 1 && n <= 99) payload.n = n;
@@ -267,7 +302,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function decodeAndSanitizeAsyncChallenge(rawParam) {
-    if (!rawParam || typeof rawParam !== 'string' || rawParam.length > 512) {
+    if (!rawParam || typeof rawParam !== 'string' || rawParam.length > 768) {
       return null;
     }
     try {
@@ -287,10 +322,10 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!parsed || typeof parsed !== 'object') return null;
       if (!Array.isArray(parsed.d) || parsed.d.length !== 5) return null;
 
-      const sanitizeArr = (arr, fallback = [1, 1, 1, 1, 1]) => {
-        if (!Array.isArray(arr)) return fallback;
+      const sanitizeArr = (arr, len = 5, fallback = [1, 1, 1, 1, 1]) => {
+        if (!Array.isArray(arr) || arr.length < len) return fallback;
         const res = [];
-        for (let i = 0; i < 5; i++) {
+        for (let i = 0; i < len; i++) {
           const val = Number(arr[i]);
           if (!Number.isInteger(val) || val < 0 || val > 5) return fallback;
           res.push(val);
@@ -298,21 +333,22 @@ document.addEventListener('DOMContentLoaded', () => {
         return res;
       };
 
-      const sanitizedDives = sanitizeArr(parsed.d, [1, 1, 1, 1, 1]);
-      const sanitizedShots = sanitizeArr(parsed.s, [0, 2, 1, 3, 5]);
+      const sanitizedDives = sanitizeArr(parsed.d, 5, [1, 1, 1, 1, 1]);
+      const sanitizedShots = sanitizeArr(parsed.s, 5, [0, 2, 1, 3, 5]);
+      const derived = deriveAsyncReserves(sanitizedShots, sanitizedDives, 3);
+      const sanitizedExtraShots = sanitizeArr(parsed.xs, 3, derived.xs);
+      const sanitizedExtraDives = sanitizeArr(parsed.xd, 3, derived.xd);
 
       const safePlayerName = sanitizePlayerNickname(parsed.p, 'Colega');
       const safeKit = typeof parsed.k === 'string' ? parsed.k.replace(/[^a-z0-9_-]/gi, '').slice(0, 20) : null;
-      const safeNumber = (Number.isInteger(Number(parsed.n)) && Number(parsed.n) >= 1 && Number(parsed.n) <= 99)
-        ? Number(parsed.n)
-        : null;
 
       return {
         p: safePlayerName,
         s: sanitizedShots,
         d: sanitizedDives,
-        k: safeKit,
-        n: safeNumber
+        xs: sanitizedExtraShots,
+        xd: sanitizedExtraDives,
+        k: safeKit
       };
     } catch (err) {
       console.warn('Enlace de desafío asíncrono inválido o corrupto:', err);
@@ -460,6 +496,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // --- GESTIÓN DE PANTALLAS ---
   function showScreen(screen) {
+    clearGameOverModalTimer();
+    if (screen !== gameScreen && animator && typeof animator.cancel === 'function') {
+      animator.cancel();
+    }
     lobbyScreen.classList.add('hidden');
     waitingScreen.classList.add('hidden');
     tournamentLobbyScreen.classList.add('hidden');
@@ -468,8 +508,6 @@ document.addEventListener('DOMContentLoaded', () => {
     gameOverModal.classList.add('hidden');
     if (asyncShareModal) asyncShareModal.classList.add('hidden');
     if (roomShareModal) roomShareModal.classList.add('hidden');
-    if (resultShareModal) resultShareModal.classList.add('hidden');
-    if (tourneyShareModal) tourneyShareModal.classList.add('hidden');
     if (resultShareModal) resultShareModal.classList.add('hidden');
     if (tourneyShareModal) tourneyShareModal.classList.add('hidden');
 
@@ -718,284 +756,244 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // --- PERSONALIZACIÓN DE EQUIPOS Y TEMAS VISUALES ---
-  const DEFAULT_LOCAL_KIT = {
-    key: 'default',
-    name: 'Celeste Titular',
-    primary: '#0284c7',
-    secondary: '#ffffff',
-    accent: '#facc15',
-    shorts: '#1e3a8a',
-    numColor: '#ffffff'
-  };
+  // --- CAMISETAS ALEATORIAS INSPIRADAS EN EQUIPOS REALES (SIN DORSALES) Y TEMAS VISUALES ---
+  try {
+    localStorage.removeItem('penaltazo_team_kit');
+  } catch (e) {}
+  document.body.removeAttribute('data-kit');
 
-  const TEAM_KITS = {
-    default: null,
-    carbayon: {
-      key: 'carbayon',
-      name: 'Azul Carbayón',
-      primary: '#003399',
-      secondary: '#ffffff',
-      accent: '#facc15',
-      shorts: '#ffffff',
-      numColor: '#facc15'
-    },
-    rojiblanco: {
-      key: 'rojiblanco',
-      name: 'Rojiblanco',
-      primary: '#dc2626',
-      secondary: '#ffffff',
-      accent: '#1e3a8a',
-      shorts: '#1e3a8a',
-      numColor: '#ffffff'
-    },
-    blaugrana: {
-      key: 'blaugrana',
-      name: 'Blaugrana',
-      primary: '#991b1b',
-      secondary: '#1e3a8a',
-      accent: '#facc15',
-      shorts: '#1e3a8a',
-      numColor: '#facc15'
-    },
-    merengue: {
-      key: 'merengue',
-      name: 'Blanco Real',
-      primary: '#f8fafc',
-      secondary: '#cbd5e1',
-      accent: '#d97706',
-      shorts: '#1e293b',
-      numColor: '#facc15'
-    },
-    verdiblanco: {
-      key: 'verdiblanco',
-      name: 'Verdiblanco',
-      primary: '#16a34a',
-      secondary: '#ffffff',
-      accent: '#facc15',
-      shorts: '#14532d',
-      numColor: '#ffffff'
-    },
-    aurinegro: {
-      key: 'aurinegro',
-      name: 'Aurinegro',
-      primary: '#facc15',
-      secondary: '#0f172a',
-      accent: '#f97316',
-      shorts: '#0f172a',
-      numColor: '#ffffff'
-    },
-    naranja: {
-      key: 'naranja',
-      name: 'Naranja Mecánica',
-      primary: '#f97316',
-      secondary: '#ea580c',
-      accent: '#facc15',
-      shorts: '#0f172a',
-      numColor: '#ffffff'
-    },
-    violeta: {
-      key: 'violeta',
-      name: 'Violeta Imperial',
-      primary: '#7c3aed',
-      secondary: '#ffffff',
-      accent: '#facc15',
-      shorts: '#1e1b4b',
-      numColor: '#facc15'
+  const kitsCatalog = window.PENALTAZO_KITS;
+  const initialPair = kitsCatalog ? kitsCatalog.pickRandomKitPair() : ['carbayon', 'naranja'];
+  let matchKits = { P1: initialPair[0], P2: initialPair[1] };
+
+  function getKitForRole(role) {
+    const fallbackKey = role === 'P2' ? 'naranja' : 'carbayon';
+    const key = matchKits[role] || fallbackKey;
+    return kitsCatalog ? kitsCatalog.getKit(key) : {
+      key: fallbackKey,
+      name: role === 'P2' ? 'Naranja Mecánica' : 'Azul Real',
+      primary: role === 'P2' ? '#fb923c' : '#0052cc',
+      secondary: role === 'P2' ? '#ea580c' : '#003580',
+      sleeves: role === 'P2' ? '#fb923c' : '#0052cc',
+      accent: role === 'P2' ? '#0f172a' : '#facc15',
+      shorts: role === 'P2' ? '#0f172a' : '#ffffff',
+      sockTop: role === 'P2' ? '#0f172a' : '#facc15',
+      sockMain: role === 'P2' ? '#ea580c' : '#003580',
+      jerseyPattern: role === 'P2'
+        ? 'linear-gradient(135deg, #fb923c 0%, #ea580c 100%)'
+        : 'linear-gradient(135deg, #0052cc 0%, #003580 100%)',
+      scoreBg: role === 'P2'
+        ? 'linear-gradient(180deg, #fb923c 0%, #ea580c 100%)'
+        : 'linear-gradient(180deg, #0052cc 0%, #003580 100%)',
+      scoreColor: role === 'P2' ? '#0f172a' : '#facc15'
+    };
+  }
+
+  function syncMatchKitsFromRoomState(roomState, tournamentContext = null) {
+    const players = (roomState && Array.isArray(roomState.players)) ? roomState.players : [];
+    const ctx = tournamentContext || (roomState && roomState.tournamentContext) || null;
+    const p1 = players.find(p => p.role === 'P1') || (ctx && ctx.p1Data) || null;
+    const p2 = players.find(p => p.role === 'P2') || (ctx && ctx.p2Data) || null;
+    const p1Key = (p1 && kitsCatalog && kitsCatalog.isValidKitKey(p1.kitKey)) ? p1.kitKey : null;
+    const p2Key = (p2 && kitsCatalog && kitsCatalog.isValidKitKey(p2.kitKey)) ? p2.kitKey : null;
+
+    if (p1Key && p2Key && p1Key !== p2Key) {
+      matchKits = { P1: p1Key, P2: p2Key };
+    } else if (p1Key) {
+      const p1Fam = [kitsCatalog.TEAM_KITS[p1Key].colorFamily];
+      matchKits = { P1: p1Key, P2: kitsCatalog.pickDistinctKit([p1Key], p1Fam) };
+    } else if (p2Key) {
+      const p2Fam = [kitsCatalog.TEAM_KITS[p2Key].colorFamily];
+      matchKits = { P1: kitsCatalog.pickDistinctKit([p2Key], p2Fam), P2: p2Key };
+    } else if (!matchKits.P1 || !matchKits.P2 || matchKits.P1 === matchKits.P2) {
+      const [k1, k2] = kitsCatalog ? kitsCatalog.pickRandomKitPair() : ['carbayon', 'naranja'];
+      matchKits = { P1: k1, P2: k2 };
     }
-  };
+  }
 
-  const RIVAL_KIT_KEYS = ['carbayon', 'rojiblanco', 'blaugrana', 'merengue', 'verdiblanco', 'aurinegro', 'naranja', 'violeta'];
+  function resetGameScreenForNewMatch(roomState = null, tournamentContext = null) {
+    clearGameOverModalTimer();
+    stopClientTurnTimer();
+    resetTurnDecisionVanish();
 
-  // Estado persistente de dorsales y equipaciones por partida y por torneo
-  let currentTournamentVisualId = null;
-  let myTournamentJerseyNumber = null;
-  const tournamentParticipantVisuals = new Map(); // nombre -> { kitKey, jerseyNumber }
-
-  let myCurrentMatchNumber = 1;
-  let rivalCurrentMatchNumber = 13;
-  let rivalCurrentMatchKitKey = 'naranja';
-
-  function generateRandomJerseyNumber(excludeNumber = null) {
-    let num = Math.floor(Math.random() * 99) + 1;
-    while (excludeNumber !== null && num === excludeNumber) {
-      num = Math.floor(Math.random() * 99) + 1;
+    if (animator && typeof animator.cancel === 'function') {
+      animator.setPerspective('shooter');
+      animator.cancel();
     }
-    return num;
-  }
-
-  function getMySelectedKitKey() {
-    const teamKitSelectEl = document.getElementById('team-kit-select');
-    return (teamKitSelectEl && teamKitSelectEl.value) || localStorage.getItem('penaltazo_team_kit') || 'default';
-  }
-
-  function getMyActiveKitObject() {
-    const key = getMySelectedKitKey();
-    return TEAM_KITS[key] || DEFAULT_LOCAL_KIT;
-  }
-
-  function pickRandomDistinctKitKey(myKitKey) {
-    const candidates = RIVAL_KIT_KEYS.filter(k => k !== myKitKey);
-    return candidates[Math.floor(Math.random() * candidates.length)] || 'naranja';
-  }
-
-  function getRivalActiveKitObject() {
-    const myKey = getMySelectedKitKey();
-    if (!rivalCurrentMatchKitKey || rivalCurrentMatchKitKey === myKey) {
-      rivalCurrentMatchKitKey = pickRandomDistinctKitKey(myKey);
+    if (goalGrid) {
+      goalGrid.clearSelection();
+      goalGrid.disable();
     }
-    return TEAM_KITS[rivalCurrentMatchKitKey] || TEAM_KITS.naranja;
+
+    if (turnTimerSecondsEl) turnTimerSecondsEl.textContent = '12';
+    if (turnTimerBadge) turnTimerBadge.classList.remove('timer-urgent');
+    if (turnTimerBarFill) {
+      turnTimerBarFill.style.transition = 'none';
+      turnTimerBarFill.style.width = '100%';
+      turnTimerBarFill.classList.remove('bar-warn', 'bar-danger');
+      turnTimerBarFill.classList.add('bar-ok');
+    }
+
+    isResolvingTurn = false;
+    hasConfirmedChoice = false;
+    mySelectedCell = null;
+    currentShooterRole = 'P1';
+    currentKeeperRole = 'P2';
+    lastScores = { P1: 0, P2: 0 };
+    lastHistory = { P1: [], P2: [] };
+    lastGameOverData = null;
+    pendingRematchVotes = [];
+    matchZoneStats = createEmptyZoneStats();
+
+    if (gameOverModal) gameOverModal.classList.add('hidden');
+    if (gameOverScores) gameOverScores.innerHTML = '';
+    if (gameOverHeatmap) gameOverHeatmap.innerHTML = '';
+
+    const ctx = tournamentContext || (roomState && roomState.tournamentContext) || null;
+    const players = (roomState && Array.isArray(roomState.players)) ? roomState.players : [];
+    const p1 = players.find(p => p.role === 'P1') || (ctx && ctx.p1Data) || null;
+    const p2 = players.find(p => p.role === 'P2') || (ctx && ctx.p2Data) || null;
+    const p1Name = (p1 && p1.name) ? p1.name : 'Jugador 1';
+    const p2Name = (p2 && p2.name) ? p2.name : 'Jugador 2';
+    playerNames = { P1: p1Name, P2: p2Name };
+
+    if (roomState && roomState.penaltiesPerPlayer !== undefined) {
+      currentPenaltiesPerPlayer = roomState.penaltiesPerPlayer;
+    }
+
+    if (roomState || ctx) {
+      syncMatchKitsFromRoomState(roomState, ctx);
+    }
+
+    const p1Label = (myRole === 'P1') ? `${p1Name} (Tú)` : p1Name;
+    const p2Label = (myRole === 'P2') ? `${p2Name} (Tú)` : p2Name;
+    scoreboard.updatePlayerNames(p1Label, p2Label);
+    scoreboard.render({
+      scores: { P1: 0, P2: 0 },
+      history: { P1: [], P2: [] },
+      currentTurnIndex: 0,
+      shooterRole: 'P1',
+      keeperRole: 'P2',
+      isSuddenDeath: false,
+      suddenDeathRound: 0,
+      penaltiesPerPlayer: currentPenaltiesPerPlayer,
+      myRole,
+      showActiveDot: false,
+      isAsyncChallenge: false
+    });
+
+    updateActiveKeeperAppearance('P2');
+    updateActiveShooterAppearance('P1');
+
+    if (h2hCounterBadge) {
+      h2hCounterBadge.innerHTML = `⚔️ H2H: <strong>${escapeHtml(p1Name)} 0</strong> - <strong>0 ${escapeHtml(p2Name)}</strong>`;
+    }
+    if (kingQueueBadge) {
+      kingQueueBadge.classList.add('hidden');
+    }
+
+    const turnRoleCartel = document.getElementById('turn-role-cartel');
+    if (turnRoleCartel) {
+      turnRoleCartel.className = 'turn-role-cartel role-spectator';
+      turnRoleCartel.innerHTML = '<span class="cartel-icon">⏳</span><span class="cartel-text">ESPERANDO AL RIVAL...</span>';
+    }
+    if (roleInstructions) {
+      roleInstructions.innerHTML = '';
+      roleInstructions.classList.add('hidden');
+    }
+    if (myStatusBadge) {
+      myStatusBadge.className = 'status-badge ready';
+      myStatusBadge.innerHTML = '✅ En el campo';
+    }
+    if (rivalStatusBadge) {
+      rivalStatusBadge.className = 'status-badge waiting';
+      rivalStatusBadge.innerHTML = '⏳ Esperando rival...';
+    }
+    if (selectedZoneLabel) {
+      selectedZoneLabel.textContent = 'Esperando a que comience el partido...';
+    }
+    const rivalName = (myRole === 'P1') ? p2Name : (myRole === 'P2' ? p1Name : 'tu rival');
+    setCommentatorText(`🎙️ ¡Ya estás sobre el césped! Esperando a que ${rivalName} entre para iniciar la eliminatoria...`, 'normal');
   }
 
-  function initMatchVisualIdentities(roomState) {
-    const myKey = getMySelectedKitKey();
-    const rivalRole = (myRole === 'P2') ? 'P1' : 'P2';
-    const rivalPlayerObj = (roomState && roomState.players) ? roomState.players.find(p => p.role === rivalRole) : null;
-    const rivalNameKey = (rivalPlayerObj && rivalPlayerObj.name) ? rivalPlayerObj.name : (playerNames[rivalRole] || 'Rival');
+  function applyMiniJerseyBadge(el, kit) {
+    if (!el || !kit) return;
+    el.style.setProperty('--mini-pattern', kit.jerseyPattern);
+    el.style.setProperty('--mini-sleeves', kit.sleeves);
+    el.style.setProperty('--mini-accent', kit.accent);
+    el.setAttribute('title', `Camiseta: ${kit.name}`);
+    if (!el.querySelector('.kit-mini-collar')) {
+      const collar = document.createElement('span');
+      collar.className = 'kit-mini-collar';
+      el.appendChild(collar);
+    }
+  }
 
-    if (isInTournament && activeTournament) {
-      // En un torneo: el jugador local y cada participante mantienen el mismo dorsal y equipación todo el torneo
-      if (currentTournamentVisualId !== activeTournament.id || !myTournamentJerseyNumber) {
-        currentTournamentVisualId = activeTournament.id;
-        myTournamentJerseyNumber = generateRandomJerseyNumber();
-        tournamentParticipantVisuals.clear();
-      }
-      myCurrentMatchNumber = myTournamentJerseyNumber;
+  function updateScoreboardKitVisuals() {
+    const p1Kit = getKitForRole('P1');
+    const p2Kit = getKitForRole('P2');
 
-      if (!tournamentParticipantVisuals.has(rivalNameKey)) {
-        tournamentParticipantVisuals.set(rivalNameKey, {
-          kitKey: pickRandomDistinctKitKey(myKey),
-          jerseyNumber: generateRandomJerseyNumber(myCurrentMatchNumber)
-        });
-      }
-      const rivalVisual = tournamentParticipantVisuals.get(rivalNameKey);
-      rivalCurrentMatchNumber = rivalVisual.jerseyNumber;
-      rivalCurrentMatchKitKey = rivalVisual.kitKey === myKey ? pickRandomDistinctKitKey(myKey) : rivalVisual.kitKey;
-    } else {
-      // En partida 1v1, desafío asíncrono o contra la IA: dorsal y equipación mantenidos toda la tanda
-      myCurrentMatchNumber = generateRandomJerseyNumber();
-      if (network.mode === 'async_play' && network.asyncChallenger) {
-        const chalKit = network.asyncChallenger.k;
-        const chalNum = network.asyncChallenger.n;
-        rivalCurrentMatchNumber = (Number.isInteger(chalNum) && chalNum >= 1 && chalNum <= 99)
-          ? chalNum
-          : generateRandomJerseyNumber(myCurrentMatchNumber);
-        rivalCurrentMatchKitKey = (chalKit && TEAM_KITS[chalKit] && chalKit !== myKey)
-          ? chalKit
-          : pickRandomDistinctKitKey(myKey);
-      } else {
-        rivalCurrentMatchNumber = generateRandomJerseyNumber(myCurrentMatchNumber);
-        rivalCurrentMatchKitKey = pickRandomDistinctKitKey(myKey);
-      }
+    applyMiniJerseyBadge(document.getElementById('p1-kit-badge'), p1Kit);
+    applyMiniJerseyBadge(document.getElementById('p2-kit-badge'), p2Kit);
+
+    const p1ScoreBox = document.querySelector('.team-p1 .team-score');
+    const p2ScoreBox = document.querySelector('.team-p2 .team-score');
+    if (p1ScoreBox) {
+      p1ScoreBox.style.background = p1Kit.scoreBg;
+      p1ScoreBox.style.color = p1Kit.scoreColor;
+    }
+    if (p2ScoreBox) {
+      p2ScoreBox.style.background = p2Kit.scoreBg;
+      p2ScoreBox.style.color = p2Kit.scoreColor;
     }
   }
 
   function updateActiveKeeperAppearance(keeperRole = currentKeeperRole) {
     const keeperEl = document.getElementById('animated-keeper');
-    const keeperNumberEl = document.getElementById('keeper-jersey-number');
     if (!keeperEl) return;
 
-    const isLocalPlayerInGoal = (myRole === 'spectator')
-      ? (keeperRole === 'P1')
-      : (keeperRole === myRole);
-
-    const activeKit = isLocalPlayerInGoal ? getMyActiveKitObject() : getRivalActiveKitObject();
-    const activeNumber = isLocalPlayerInGoal ? myCurrentMatchNumber : rivalCurrentMatchNumber;
-
+    const activeKit = getKitForRole(keeperRole === 'P2' ? 'P2' : 'P1');
     keeperEl.style.setProperty('--keeper-primary', activeKit.primary);
     keeperEl.style.setProperty('--keeper-secondary', activeKit.secondary);
+    keeperEl.style.setProperty('--keeper-sleeves', activeKit.sleeves);
     keeperEl.style.setProperty('--keeper-accent', activeKit.accent);
     keeperEl.style.setProperty('--keeper-shorts', activeKit.shorts);
-    keeperEl.style.setProperty('--keeper-num-color', activeKit.numColor || '#ffffff');
+    keeperEl.style.setProperty('--keeper-sock-top', activeKit.sockTop);
+    keeperEl.style.setProperty('--keeper-sock-main', activeKit.sockMain);
+    keeperEl.style.setProperty('--keeper-pattern', activeKit.jerseyPattern);
 
     const povGlovesEl = document.getElementById('keeper-pov-gloves');
     if (povGlovesEl) {
       povGlovesEl.style.setProperty('--keeper-accent', activeKit.accent);
     }
 
-    if (keeperNumberEl) {
-      keeperNumberEl.textContent = String(activeNumber);
-    }
-
-    // Colorear también las cajas de marcador P1 y P2 con los colores de cada uno para coherencia visual
-    const p1ScoreBox = document.querySelector('.team-p1 .team-score');
-    const p2ScoreBox = document.querySelector('.team-p2 .team-score');
-    const myKit = getMyActiveKitObject();
-    const rivKit = getRivalActiveKitObject();
-    const p1Kit = (myRole === 'P2') ? rivKit : myKit;
-    const p2Kit = (myRole === 'P2') ? myKit : rivKit;
-
-    if (p1ScoreBox) {
-      p1ScoreBox.style.background = `linear-gradient(180deg, ${p1Kit.primary} 0%, ${p1Kit.shorts} 140%)`;
-      p1ScoreBox.style.color = p1Kit.accent;
-    }
-    if (p2ScoreBox) {
-      p2ScoreBox.style.background = `linear-gradient(180deg, ${p2Kit.primary} 0%, ${p2Kit.shorts} 140%)`;
-      p2ScoreBox.style.color = p2Kit.accent;
-    }
+    updateScoreboardKitVisuals();
   }
 
   function updateActiveShooterAppearance(shooterRole = currentShooterRole) {
     const shooterEl = document.getElementById('animated-shooter');
-    const shooterNumberEl = document.getElementById('shooter-jersey-number');
     if (!shooterEl) return;
 
-    const isLocalShooter = (myRole === 'spectator')
-      ? (shooterRole === 'P1')
-      : (shooterRole === myRole);
-
-    const activeKit = isLocalShooter ? getMyActiveKitObject() : getRivalActiveKitObject();
-    const activeNumber = isLocalShooter ? myCurrentMatchNumber : rivalCurrentMatchNumber;
-
+    const activeKit = getKitForRole(shooterRole === 'P2' ? 'P2' : 'P1');
     shooterEl.style.setProperty('--shooter-primary', activeKit.primary);
     shooterEl.style.setProperty('--shooter-secondary', activeKit.secondary);
+    shooterEl.style.setProperty('--shooter-sleeves', activeKit.sleeves);
     shooterEl.style.setProperty('--shooter-accent', activeKit.accent);
     shooterEl.style.setProperty('--shooter-shorts', activeKit.shorts);
-    shooterEl.style.setProperty('--shooter-num-color', activeKit.numColor || '#ffffff');
-
-    if (shooterNumberEl) {
-      shooterNumberEl.textContent = String(activeNumber);
-    }
+    shooterEl.style.setProperty('--shooter-sock-top', activeKit.sockTop);
+    shooterEl.style.setProperty('--shooter-sock-main', activeKit.sockMain);
+    shooterEl.style.setProperty('--shooter-pattern', activeKit.jerseyPattern);
   }
 
-  function applyTeamKit(kitKey) {
-    const root = document.documentElement;
-    const kit = TEAM_KITS[kitKey];
-    if (!kit) {
-      document.body.removeAttribute('data-kit');
-      root.style.removeProperty('--team-primary');
-      root.style.removeProperty('--team-secondary');
-      root.style.removeProperty('--team-accent');
-      root.style.removeProperty('--team-shorts');
-      updateActiveKeeperAppearance(currentKeeperRole);
-      return;
-    }
-    document.body.setAttribute('data-kit', kitKey);
-    root.style.setProperty('--team-primary', kit.primary);
-    root.style.setProperty('--team-secondary', kit.secondary);
-    root.style.setProperty('--team-accent', kit.accent);
-    root.style.setProperty('--team-shorts', kit.shorts);
-    updateActiveKeeperAppearance(currentKeeperRole);
-  }
-
-  const teamKitSelect = document.getElementById('team-kit-select');
-  const savedKit = localStorage.getItem('penaltazo_team_kit') || 'default';
-  applyTeamKit(savedKit);
-  if (teamKitSelect) {
-    teamKitSelect.value = savedKit;
-    teamKitSelect.addEventListener('change', () => {
-      const selectedKit = teamKitSelect.value || 'default';
-      applyTeamKit(selectedKit);
-      localStorage.setItem('penaltazo_team_kit', selectedKit);
-    });
-  }
+  updateActiveKeeperAppearance(currentKeeperRole);
+  updateActiveShooterAppearance(currentShooterRole);
 
   const themeSelect = document.getElementById('theme-select');
   const VALID_THEMES = ['pcfutbol', 'sensible', 'claro', 'oscuro', 'oficina'];
-  let savedTheme = localStorage.getItem('penaltazo_theme');
-  if (!VALID_THEMES.includes(savedTheme)) {
-    savedTheme = 'pcfutbol';
-    localStorage.setItem('penaltazo_theme', savedTheme);
+  const rawSavedTheme = localStorage.getItem('penaltazo_theme');
+  const savedTheme = VALID_THEMES.includes(rawSavedTheme) ? rawSavedTheme : 'pcfutbol';
+  if (rawSavedTheme && !VALID_THEMES.includes(rawSavedTheme)) {
+    localStorage.removeItem('penaltazo_theme');
   }
   document.body.setAttribute('data-theme', savedTheme);
   if (themeSelect) {
@@ -1004,6 +1002,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const selectedTheme = VALID_THEMES.includes(themeSelect.value) ? themeSelect.value : 'pcfutbol';
       document.body.setAttribute('data-theme', selectedTheme);
       localStorage.setItem('penaltazo_theme', selectedTheme);
+      themeSelect.blur();
     });
   }
 
@@ -1017,13 +1016,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const isMuted = window.soundEngine.toggleMute();
     soundToggleBtn.innerHTML = isMuted ? '🔇' : '🔊';
     soundToggleBtn.setAttribute('title', isMuted ? 'Sonido desactivado' : 'Sonido activado');
-  });
-
-  const unlockAudio = () => {
-    if (window.soundEngine) window.soundEngine.init();
-  };
-  ['click', 'touchstart', 'touchend', 'pointerdown', 'keydown'].forEach(evt => {
-    document.addEventListener(evt, unlockAudio, { passive: true });
   });
 
   // --- EVENTOS DEL LOBBY PRINCIPAL ---
@@ -1114,6 +1106,7 @@ document.addEventListener('DOMContentLoaded', () => {
   ];
 
   function prepareAsyncRecordStep(stepNumber) {
+    resetTurnDecisionVanish();
     isResolvingTurn = false;
     hasConfirmedChoice = false;
     mySelectedCell = null;
@@ -1163,12 +1156,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const name = explicitName || requireValidPlayerName();
     if (!name) return;
 
+    network.cancelPendingTimers();
     isInTournament = false;
     activeTournament = null;
+    activeMatchRoomId = null;
     myRole = 'P1';
-    myCurrentMatchNumber = generateRandomJerseyNumber();
-    rivalCurrentMatchNumber = generateRandomJerseyNumber(myCurrentMatchNumber);
-    rivalCurrentMatchKitKey = pickRandomDistinctKitKey(getMySelectedKitKey());
+    const [k1, k2] = kitsCatalog ? kitsCatalog.pickRandomKitPair() : ['carbayon', 'naranja'];
+    matchKits = { P1: k1, P2: k2 };
+    resetGameScreenForNewMatch();
 
     gameOverModal.classList.add('hidden');
     if (asyncShareModal) asyncShareModal.classList.add('hidden');
@@ -1192,6 +1187,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   network.on('async_record_started', ({ playerName }) => {
     stopClientTurnTimer();
+    resetTurnDecisionVanish();
     if (turnTimerBadge) turnTimerBadge.classList.add('hidden');
     if (turnTimerBarTrack) turnTimerBarTrack.classList.add('hidden');
 
@@ -1201,8 +1197,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     playerNames.P1 = playerName;
     playerNames.P2 = 'Tu Colega';
-    scoreboard.updatePlayerNames(`#${myCurrentMatchNumber} ${playerName} (Tus Tiros)`, '🧤 Tus Paradas');
+    scoreboard.updatePlayerNames(`${playerName} (Tus Tiros)`, '🧤 Tus Paradas');
     updateActiveKeeperAppearance('P2');
+    updateScoreboardKitVisuals();
 
     if (h2hCounterBadge) {
       h2hCounterBadge.innerHTML = '⚔️ <strong>Modo Desafío Asíncrono</strong> • Graba tus 5 tiros y tus 5 paradas';
@@ -1220,7 +1217,8 @@ document.addEventListener('DOMContentLoaded', () => {
       penaltiesPerPlayer: 5,
       myRole: 'P1',
       showActiveDot: true,
-      isAsyncChallenge: true
+      isAsyncChallenge: true,
+      isAsyncRecording: true
     });
 
     prepareAsyncRecordStep(1);
@@ -1235,8 +1233,8 @@ document.addEventListener('DOMContentLoaded', () => {
       myStatusBadge.className = 'status-badge ready';
       myStatusBadge.innerHTML = `✅ Tiro #${round}`;
     } else {
-      if (animator && animator.keeperEl) {
-        animator.keeperEl.className = `goalkeeper-sprite dive-r${row}-c${col}`;
+      if (animator && typeof animator.previewKeeperDive === 'function') {
+        animator.previewKeeperDive(row, col);
       }
       if (window.soundEngine) window.soundEngine.playSave();
       myStatusBadge.className = 'status-badge ready';
@@ -1270,13 +1268,14 @@ document.addEventListener('DOMContentLoaded', () => {
       penaltiesPerPlayer: 5,
       myRole: 'P1',
       showActiveDot: !isComplete,
-      isAsyncChallenge: true
+      isAsyncChallenge: true,
+      isAsyncRecording: true
     });
 
     if (!isComplete) {
       setTimeout(() => {
         prepareAsyncRecordStep(stepNumber + 1);
-      }, 460);
+      }, role === 'keeper' ? 580 : 460);
     } else {
       setCommentatorText('🔒 ¡Tanda completa (5 tiros y 5 paradas) grabada con éxito! Generando tu enlace...', 'goal');
       setTimeout(() => {
@@ -1290,13 +1289,13 @@ document.addEventListener('DOMContentLoaded', () => {
       p: challengerName,
       s: recordedShots,
       d: recordedDives,
-      k: getMySelectedKitKey(),
-      n: myCurrentMatchNumber
+      k: matchKits.P1
     });
 
     let baseUrl = window.location.origin;
     if ((window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') && serverLocalIps.length > 0) {
-      baseUrl = `http://${serverLocalIps[0]}:3000`;
+      const port = serverPort || window.location.port;
+      baseUrl = `http://${serverLocalIps[0]}${port ? `:${port}` : ''}`;
     }
     const challengeUrl = `${baseUrl}/?desafio=${encodeURIComponent(token)}`;
 
@@ -1395,7 +1394,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let shareUrl = `${baseUrl}/?room=${encodeURIComponent(roomId)}`;
     if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
       if (serverLocalIps.length > 0) {
-        shareUrl = `http://${serverLocalIps[0]}:3000/?room=${encodeURIComponent(roomId)}`;
+        const port = serverPort || window.location.port;
+        shareUrl = `http://${serverLocalIps[0]}${port ? `:${port}` : ''}/?room=${encodeURIComponent(roomId)}`;
       }
     }
 
@@ -1447,14 +1447,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (localIpsContainer && serverLocalIps.length > 0) {
       localIpsContainer.innerHTML = `
         <span class="wifi-hint">Para jugar desde tu móvil en la misma Wi-Fi:</span>
-        <code class="ip-code">${shareUrl}</code>
+        <code class="ip-code">${escapeHtml(shareUrl)}</code>
       `;
-    }
-
-    if (openSecondTabBtn) {
-      openSecondTabBtn.onclick = () => {
-        window.open(`/?room=${encodeURIComponent(roomId)}`, '_blank');
-      };
     }
   }
 
@@ -1492,8 +1486,12 @@ document.addEventListener('DOMContentLoaded', () => {
   function showToast(msg) {
     copyToast.textContent = msg;
     copyToast.classList.add('visible');
-    setTimeout(() => {
+    if (window._penaltazoToastTimer) {
+      clearTimeout(window._penaltazoToastTimer);
+    }
+    window._penaltazoToastTimer = setTimeout(() => {
       copyToast.classList.remove('visible');
+      window._penaltazoToastTimer = null;
     }, 3000);
   }
 
@@ -1502,56 +1500,62 @@ document.addEventListener('DOMContentLoaded', () => {
     isInTournament = true;
     activeTournament = tournament;
     myUserId = myId;
-    if (currentTournamentVisualId !== tournament.id) {
-      currentTournamentVisualId = tournament.id;
-      myTournamentJerseyNumber = generateRandomJerseyNumber();
-      tournamentParticipantVisuals.clear();
-    }
     sessionStorage.setItem('penaltazo_active_tournament', tournament.id);
 
     headerRoomBadge.textContent = `Torneo: ${tournament.id}`;
     headerRoomBadge.classList.remove('hidden');
 
     // Si el usuario ya está disputando un partido del torneo en pantalla de juego, sincronizar datos sin sacarlo al cuadro
-    if (network.activeTournamentMatch && currentScreen === gameScreen) {
-      tournamentView.setTournamentData(tournament, myId, isHost, network.clientId, savedPlayerName);
+    if (network.activeTournamentMatch && (gameScreen && !gameScreen.classList.contains('hidden'))) {
+      tournamentView.setTournamentData(tournament, myId, isHost, network.clientId, getCurrentPlayerName());
       return;
     }
 
     if (tournament.status === 'lobby') {
       showScreen(tournamentLobbyScreen);
-      tournamentView.renderLobby(tournament, myId, isHost, network.clientId, savedPlayerName);
+      tournamentView.renderLobby(tournament, myId, isHost, network.clientId, getCurrentPlayerName());
     } else {
       showScreen(tournamentBracketScreen);
-      tournamentView.renderBracket(tournament, myId, network.clientId, savedPlayerName);
+      tournamentView.renderBracket(tournament, myId, network.clientId, getCurrentPlayerName());
     }
   });
 
   network.on('tournament_updated', (tournament) => {
     activeTournament = tournament;
     if (tournament.status === 'lobby') {
-      tournamentView.renderLobby(tournament, myUserId, undefined, network.clientId, savedPlayerName);
+      tournamentView.renderLobby(tournament, myUserId, undefined, network.clientId, getCurrentPlayerName());
     } else {
       const inGame = gameScreen && !gameScreen.classList.contains('hidden');
       if (!inGame) {
-        tournamentView.renderBracket(tournament, myUserId, network.clientId, savedPlayerName);
+        tournamentView.renderBracket(tournament, myUserId, network.clientId, getCurrentPlayerName());
       }
     }
   });
 
   network.on('tournament_started', (tournament) => {
     activeTournament = tournament;
+    if (tournamentView && tournamentView.shareModal) {
+      tournamentView.shareModal.classList.add('hidden');
+    }
     showScreen(tournamentBracketScreen);
-    tournamentView.renderBracket(tournament, myUserId, network.clientId, savedPlayerName);
-    showToast('⚽ ¡El torneo ha comenzado! Revisa tu emparejamiento.');
+    tournamentView.renderBracket(tournament, myUserId, network.clientId, getCurrentPlayerName());
+    showToast(
+      tournament && tournament.autoStarted
+        ? '🏆 ¡Plazas completas! El torneo ha comenzado automáticamente.'
+        : '⚽ ¡El torneo ha comenzado! Revisa tu emparejamiento.'
+    );
   });
 
   network.on('tournament_match_finished', ({ tournament, matchId, winner, scores, tournamentCompleted }) => {
     activeTournament = tournament;
     const inGame = gameScreen && !gameScreen.classList.contains('hidden');
     if (!inGame) {
-      tournamentView.renderBracket(tournament, myUserId, network.clientId, savedPlayerName);
+      tournamentView.renderBracket(tournament, myUserId, network.clientId, getCurrentPlayerName());
     }
+  });
+
+  network.on('tournament_notice', ({ message }) => {
+    if (message) showToast(message);
   });
 
   network.on('tournament_error', ({ message }) => {
@@ -1668,8 +1672,8 @@ document.addEventListener('DOMContentLoaded', () => {
           turnTimerBarFill.style.width = '0%';
         }
         stopClientTurnTimer();
-        // Si estamos en modo IA y no hemos elegido en 12 segundos, disparar/tirarse al azar
-        if (network.mode === 'ai' && !hasConfirmedChoice && !isResolvingTurn) {
+        // Si estamos en modo IA o desafío asíncrono y no hemos elegido en 12 segundos, disparar/tirarse al azar
+        if ((network.mode === 'ai' || network.mode === 'async_play') && !hasConfirmedChoice && !isResolvingTurn) {
           const randRow = Math.random() < 0.5 ? 0 : 1;
           const randCol = Math.floor(Math.random() * 3);
           hasConfirmedChoice = true;
@@ -1699,14 +1703,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (h2hCounterBadge) {
       const streakTxt = streak >= 2 ? ` • 👑 Racha: ${streak}` : '';
-      h2hCounterBadge.innerHTML = `⚔️ H2H: <strong>${p1Label} ${sWins.P1 || 0}</strong> - <strong>${sWins.P2 || 0} ${p2Label}</strong>${streakTxt}`;
+      h2hCounterBadge.innerHTML = `⚔️ H2H: <strong>${escapeHtml(p1Label)} ${sWins.P1 || 0}</strong> - <strong>${sWins.P2 || 0} ${escapeHtml(p2Label)}</strong>${streakTxt}`;
     }
 
     const queue = roomState.challengerQueue || [];
     if (kingQueueBadge) {
       if (queue.length > 0) {
         kingQueueBadge.classList.remove('hidden');
-        const queueNames = queue.map(c => c.name).join(', ');
+        const queueNames = queue.map(c => escapeHtml(c.name)).join(', ');
         kingQueueBadge.innerHTML = `👑 Rey de la Pista • En cola (${queue.length}): <strong>${queueNames}</strong>`;
       } else {
         kingQueueBadge.classList.add('hidden');
@@ -1714,14 +1718,18 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  network.on('turn_timeout_auto', ({ timedOutRoles }) => {
+  network.on('turn_timeout_auto', (data) => {
+    if (data && data.roomId && activeMatchRoomId && data.roomId !== activeMatchRoomId) return;
     setCommentatorText('⏱️ ¡El árbitro hace sonar el silbato! Tiempo de 12 segundos agotado y decisión obligada al azar.', 'urgent');
     showToast('⏱️ ¡12 segundos agotados! Elección automática al azar.');
   });
 
   network.on('role_swapped', ({ myNewRole, newChallengerName, roomState }) => {
     myRole = myNewRole;
-    if (roomState) updateMatchMetaBar(roomState);
+    if (roomState) {
+      syncMatchKitsFromRoomState(roomState);
+      updateMatchMetaBar(roomState);
+    }
     showToast(`👑 ¡Modo Rey de la Pista! Entra ${newChallengerName} a retar al campeón.`);
     setCommentatorText(`👑 ¡Salta al césped un nuevo retador: ${newChallengerName} busca destronar al Rey de la Pista!`, 'goal');
   });
@@ -1737,6 +1745,9 @@ document.addEventListener('DOMContentLoaded', () => {
       currentPenaltiesPerPlayer = penaltiesPerPlayer;
     } else if (roomState && roomState.penaltiesPerPlayer !== undefined) {
       currentPenaltiesPerPlayer = roomState.penaltiesPerPlayer;
+    }
+    if (roomState) {
+      syncMatchKitsFromRoomState(roomState);
     }
 
     const amIShooter = (myRole === shooterRole);
@@ -1800,15 +1811,13 @@ document.addEventListener('DOMContentLoaded', () => {
       const p2 = roomState.players.find(p => p.role === 'P2');
       if (p1 && p1.name) playerNames.P1 = p1.name;
       if (p2 && p2.name) playerNames.P2 = p2.name;
-      const p1Num = (myRole === 'P2') ? rivalCurrentMatchNumber : myCurrentMatchNumber;
-      const p2Num = (myRole === 'P2') ? myCurrentMatchNumber : rivalCurrentMatchNumber;
       scoreboard.updatePlayerNames(
-        p1 ? `#${p1Num} ${p1.role === myRole ? `${p1.name} (Tú)` : p1.name}` : `#${p1Num} Jugador 1`,
-        p2 ? `#${p2Num} ${p2.role === myRole ? `${p2.name} (Tú)` : p2.name}` : `#${p2Num} Jugador 2`
+        p1 ? (p1.role === myRole ? `${p1.name} (Tú)` : p1.name) : 'Jugador 1',
+        p2 ? (p2.role === myRole ? `${p2.name} (Tú)` : p2.name) : 'Jugador 2'
       );
     }
 
-    // Actualizar la equipación y el dorsal del portero y del tirador según el turno
+    // Actualizar las camisetas aleatorias del portero y del tirador según el turno (sin dorsales)
     updateActiveKeeperAppearance(keeperRole);
     updateActiveShooterAppearance(shooterRole);
 
@@ -1876,7 +1885,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const shooterDisplayName = playerNames[shooterRole] || 'El delantero';
     const keeperDisplayName = playerNames[keeperRole] || 'el guardameta';
     if (network.mode === 'async_play') {
-      setCommentatorText(`⚔️ Desafío Asíncrono (Penalti #${(turnIndex || 0) + 1} de 5): ¡Chuta ${shooterDisplayName} contra la estirada programada de ${keeperDisplayName}!`, 'normal');
+      const roundLabel = isSuddenDeath
+        ? `Muerte Súbita (Ronda ${suddenDeathRound || 1})`
+        : `Ronda ${Math.min(currentPenaltiesPerPlayer || 5, Math.floor((turnIndex || 0) / 2) + 1)} de ${currentPenaltiesPerPlayer || 5}`;
+      if (amIShooter) {
+        setCommentatorText(`⚔️ Desafío Asíncrono (${roundLabel}): ¡Chutas tú (${shooterDisplayName}) contra la estirada programada de ${keeperDisplayName}!`, isSuddenDeath ? 'urgent' : 'normal');
+      } else {
+        setCommentatorText(`⚔️ Desafío Asíncrono (${roundLabel}): ¡Para tú (${keeperDisplayName}) ante el disparo programado de ${shooterDisplayName}!`, isSuddenDeath ? 'urgent' : 'normal');
+      }
     } else if (isSuddenDeath) {
       setCommentatorText(`🔥 ¡MUERTE SÚBITA (Ronda ${suddenDeathRound})! Chuta ${shooterDisplayName} ante ${keeperDisplayName}. ¡El que falle se queda sin red!`, 'urgent');
     } else {
@@ -1891,12 +1907,32 @@ document.addEventListener('DOMContentLoaded', () => {
   let pendingRematchVotes = [];
 
   network.on('joined_room', ({ roomId, role, roomState, tournamentContext }) => {
+    if (roomState && roomState.state === 'game_over') {
+      if (tournamentContext) {
+        clearGameOverModalTimer();
+        activeMatchRoomId = null;
+        network.leaveTournamentMatch();
+        resetGameScreenForNewMatch();
+        if (activeTournament && activeTournament.id) {
+          headerRoomBadge.textContent = `Torneo: ${activeTournament.id}`;
+          headerRoomBadge.classList.remove('hidden');
+        }
+        showScreen(tournamentBracketScreen);
+        if (activeTournament) {
+          tournamentView.renderBracket(activeTournament, myUserId, network.clientId, getCurrentPlayerName());
+        }
+      }
+      return;
+    }
+
     myRole = role;
+    activeMatchRoomId = roomId;
     if (!tournamentContext) {
       isInTournament = false;
       activeTournament = null;
     }
     if (roomState) {
+      syncMatchKitsFromRoomState(roomState, tournamentContext);
       updateMatchMetaBar(roomState);
     }
     headerRoomBadge.textContent = tournamentContext ? `Partido de Torneo` : `Sala: ${roomId}`;
@@ -1905,6 +1941,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!tournamentContext && roomState.state === 'waiting') {
       setupWaitingRoom(roomId);
     } else if (roomState.state !== 'game_over') {
+      if (tournamentContext && (roomState.state === 'waiting' || roomState.turnIndex === 0)) {
+        resetGameScreenForNewMatch(roomState, tournamentContext);
+      }
       showScreen(gameScreen);
     }
   });
@@ -2000,8 +2039,16 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   network.on('game_started', (data) => {
+    clearGameOverModalTimer();
+    if (animator && typeof animator.cancel === 'function') {
+      animator.cancel();
+    }
+    activeMatchRoomId = (data && (data.roomId || (data.roomState && data.roomState.id))) || activeMatchRoomId;
     matchZoneStats = createEmptyZoneStats();
     pendingRematchVotes = [];
+    lastScores = (data && data.roomState && data.roomState.scores) ? data.roomState.scores : { P1: 0, P2: 0 };
+    lastHistory = (data && data.roomState && data.roomState.history) ? data.roomState.history : { P1: [], P2: [] };
+    lastGameOverData = null;
     gameOverModal.classList.add('hidden');
     if (asyncShareModal) asyncShareModal.classList.add('hidden');
     if (roomShareModal) roomShareModal.classList.add('hidden');
@@ -2020,8 +2067,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (p1 && p1.name) playerNames.P1 = p1.name;
       if (p2 && p2.name) playerNames.P2 = p2.name;
     }
-    if (!data || !data.turnIndex || data.turnIndex === 0) {
-      initMatchVisualIdentities(data ? data.roomState : null);
+    if (data && data.roomState) {
+      syncMatchKitsFromRoomState(data.roomState);
     }
     showScreen(gameScreen);
     if (window.soundEngine) {
@@ -2032,12 +2079,14 @@ document.addEventListener('DOMContentLoaded', () => {
       const char = (data && data.aiCharacter) || network.aiCharacter;
       if (char) {
         showToast(`⚽ Rival: ${char.name} (${char.levelTitle})`);
-        setCommentatorText(char.intro, 'normal');
+        setCommentatorText(`🎙️ ¡Duelo contra ${char.name} (${char.levelTitle})! Empieza chutando ${playerNames.P1}.`, 'normal');
       }
     }
   });
 
-  network.on('choice_confirmed', ({ role }) => {
+  network.on('choice_confirmed', (data) => {
+    if (data && data.roomId && activeMatchRoomId && data.roomId !== activeMatchRoomId) return;
+    const role = data && data.role;
     if (role === myRole) {
       myStatusBadge.className = 'status-badge ready';
       myStatusBadge.innerHTML = '✅ ¡Listo!';
@@ -2048,6 +2097,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   network.on('turn_resolved', (data) => {
+    if (data && data.roomId && activeMatchRoomId && data.roomId !== activeMatchRoomId) return;
     isResolvingTurn = true;
     if (window.soundEngine && typeof window.soundEngine.stopTension === 'function') {
       window.soundEngine.stopTension(80);
@@ -2128,10 +2178,13 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   network.on('next_turn_ready', (data) => {
+    if (data && data.roomId && activeMatchRoomId && data.roomId !== activeMatchRoomId) return;
     prepareTurn(data);
   });
 
-  network.on('player_left', ({ role, name }) => {
+  network.on('player_left', (data) => {
+    if (data && data.roomId && activeMatchRoomId && data.roomId !== activeMatchRoomId) return;
+    const name = data && data.name;
     showToast(`⚠️ ${name || 'El oponente'} se ha desconectado.`);
     rivalStatusBadge.className = 'status-badge disconnected';
     rivalStatusBadge.innerHTML = '❌ Desconectado';
@@ -2154,7 +2207,7 @@ document.addEventListener('DOMContentLoaded', () => {
       rematchStatus.textContent = '';
       rematchStatus.classList.remove('rematch-requested-alert');
       const isTournamentFinal = (activeTournament.status === 'completed') ||
-        (Array.isArray(activeTournament.bracket) && activeTournament.currentRoundIndex >= activeTournament.bracket.length - 1);
+        (network.activeTournamentMatch && Array.isArray(activeTournament.bracket) && network.activeTournamentMatch.roundIndex >= activeTournament.bracket.length - 1);
       if (isTournamentFinal) {
         returnBracketBtn.innerHTML = '🏆 Ver Podio y Entrega de Trofeo';
       } else {
@@ -2179,16 +2232,25 @@ document.addEventListener('DOMContentLoaded', () => {
     const queue = (lastRoomState && Array.isArray(lastRoomState.challengerQueue)) ? lastRoomState.challengerQueue : [];
     if (queue.length > 0 && !isInTournament) {
       const nextChallenger = queue[0].name;
-      rematchStatus.innerHTML = `👑 <strong>¡Modo Rey de la Pista!</strong> Siguiente retador en cola: <strong>${nextChallenger}</strong>`;
+      const safeChallenger = escapeHtml(nextChallenger);
+      const kingRole = (lastGameOverData && lastGameOverData.winner) || (lastRoomState && lastRoomState.kingRole) || 'P1';
+      rematchStatus.innerHTML = `👑 <strong>¡Modo Rey de la Pista!</strong> Siguiente retador en cola: <strong>${safeChallenger}</strong>`;
       rematchStatus.classList.add('rematch-requested-alert');
-      if (myRole === 'spectator') {
-        rematchBtn.setAttribute('disabled', 'true');
-        rematchBtn.textContent = `👑 Esperando a que el Rey acepte el reto de ${nextChallenger}...`;
-      } else {
+      if (myRole === kingRole) {
         rematchBtn.removeAttribute('disabled');
         rematchBtn.classList.remove('btn-primary');
         rematchBtn.classList.add('btn-confirm', 'pulse-btn');
-        rematchBtn.innerHTML = `👑 ¡DEFENDER TRONO VS ${nextChallenger.toUpperCase()}!`;
+        rematchBtn.innerHTML = `👑 ¡DEFENDER TRONO VS ${escapeHtml(String(nextChallenger).toUpperCase())}!`;
+      } else if (myRole === 'spectator') {
+        rematchBtn.setAttribute('disabled', 'true');
+        rematchBtn.classList.remove('btn-confirm', 'pulse-btn');
+        rematchBtn.classList.add('btn-primary');
+        rematchBtn.textContent = `👑 Esperando a que el Rey acepte el reto de ${nextChallenger}...`;
+      } else {
+        rematchBtn.setAttribute('disabled', 'true');
+        rematchBtn.classList.remove('btn-confirm', 'pulse-btn');
+        rematchBtn.classList.add('btn-primary');
+        rematchBtn.textContent = `🔄 Pasas a la cola — Esperando a que el Rey defienda ante ${nextChallenger}...`;
       }
       return;
     }
@@ -2228,8 +2290,14 @@ document.addEventListener('DOMContentLoaded', () => {
   let lastGameOverData = null;
 
   function showGameOverScreen(data) {
+    clearGameOverModalTimer();
     lastGameOverData = data;
-    setTimeout(() => {
+    const expectedRoomId = activeMatchRoomId;
+    gameOverModalTimer = setTimeout(() => {
+      gameOverModalTimer = null;
+      if (expectedRoomId && activeMatchRoomId !== expectedRoomId) return;
+      if (!gameScreen || gameScreen.classList.contains('hidden')) return;
+
       gameOverModal.classList.remove('hidden');
       const modalCard = gameOverModal.querySelector('.modal-card');
       if (modalCard) modalCard.scrollTop = 0;
@@ -2242,6 +2310,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const isSpectator = (myRole === 'spectator');
       const isAsync = Boolean(data.isAsyncChallenge || network.mode === 'async_play');
       const asyncRivalName = (network.asyncChallenger && network.asyncChallenger.p) ? network.asyncChallenger.p : playerNames.P2;
+      const safeAsyncRivalUpper = escapeHtml(String(asyncRivalName).toUpperCase());
 
       if (isAsync) {
         if (data.winner === 'tie') {
@@ -2249,12 +2318,12 @@ document.addEventListener('DOMContentLoaded', () => {
           gameOverTitle.className = 'game-over-title victory';
           gameOverSubtitle.textContent = `Gran igualdad (${data.scores.P1} - ${data.scores.P2}) en la tanda ante ${asyncRivalName}. ¡Pídele la revancha o devuélvele el reto!`;
         } else if (iWon) {
-          gameOverTitle.innerHTML = `🏆 ¡¡HAS GANADO LA TANDA ANTE ${asyncRivalName.toUpperCase()}!!`;
+          gameOverTitle.innerHTML = `🏆 ¡¡HAS GANADO LA TANDA ANTE ${safeAsyncRivalUpper}!!`;
           gameOverTitle.className = 'game-over-title victory';
           gameOverSubtitle.textContent = `Te has impuesto por ${data.scores.P2} a ${data.scores.P1} goles frente a sus tiros y paradas grabadas.`;
           if (window.soundEngine) window.soundEngine.playCrowdCheer(true);
         } else {
-          gameOverTitle.innerHTML = `💔 ${asyncRivalName.toUpperCase()} SE LLEVA LA TANDA`;
+          gameOverTitle.innerHTML = `💔 ${safeAsyncRivalUpper} SE LLEVA LA TANDA`;
           gameOverTitle.className = 'game-over-title defeat';
           gameOverSubtitle.textContent = `${asyncRivalName} se impuso por ${data.scores.P1} a ${data.scores.P2} goles. ¡Devuélvele el reto y tómate la revancha!`;
         }
@@ -2265,7 +2334,7 @@ document.addEventListener('DOMContentLoaded', () => {
       } else if (iWon) {
         const isTournamentFinal = isInTournament && activeTournament && (
           activeTournament.status === 'completed' ||
-          (Array.isArray(activeTournament.bracket) && activeTournament.currentRoundIndex >= activeTournament.bracket.length - 1)
+          (network.activeTournamentMatch && Array.isArray(activeTournament.bracket) && network.activeTournamentMatch.roundIndex >= activeTournament.bracket.length - 1)
         );
 
         if (isTournamentFinal) {
@@ -2287,7 +2356,7 @@ document.addEventListener('DOMContentLoaded', () => {
       } else {
         const isTournamentFinal = isInTournament && activeTournament && (
           activeTournament.status === 'completed' ||
-          (Array.isArray(activeTournament.bracket) && activeTournament.currentRoundIndex >= activeTournament.bracket.length - 1)
+          (network.activeTournamentMatch && Array.isArray(activeTournament.bracket) && network.activeTournamentMatch.roundIndex >= activeTournament.bracket.length - 1)
         );
 
         if (isTournamentFinal) {
@@ -2307,16 +2376,18 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
 
+      const safeP1Label = escapeHtml(myRole === 'P1' ? `${playerNames.P1} (Tú)` : playerNames.P1);
+      const safeP2Label = escapeHtml(myRole === 'P2' ? `${playerNames.P2} (Tú)` : playerNames.P2);
       gameOverScores.innerHTML = `
         <div class="final-score-box">
           <div class="score-team">
             <span class="team-score">${data.scores.P1}</span>
-            <span class="team-label">${myRole === 'P1' ? `${playerNames.P1} (Tú)` : playerNames.P1}</span>
+            <span class="team-label">${safeP1Label}</span>
           </div>
           <div class="score-vs">-</div>
           <div class="score-team">
             <span class="team-score">${data.scores.P2}</span>
-            <span class="team-label">${myRole === 'P2' ? `${playerNames.P2} (Tú)` : playerNames.P2}</span>
+            <span class="team-label">${safeP2Label}</span>
           </div>
         </div>
       `;
@@ -2335,11 +2406,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Botón para volver al cuadro del torneo
   returnBracketBtn.addEventListener('click', () => {
-    gameOverModal.classList.add('hidden');
-    network.activeTournamentMatch = null;
+    clearGameOverModalTimer();
+    activeMatchRoomId = null;
+    network.leaveTournamentMatch();
+    resetGameScreenForNewMatch();
+    if (activeTournament && activeTournament.id) {
+      headerRoomBadge.textContent = `Torneo: ${activeTournament.id}`;
+      headerRoomBadge.classList.remove('hidden');
+    }
     showScreen(tournamentBracketScreen);
     if (activeTournament) {
-      tournamentView.renderBracket(activeTournament, myUserId, network.clientId, savedPlayerName);
+      tournamentView.renderBracket(activeTournament, myUserId, network.clientId, getCurrentPlayerName());
       if (activeTournament.status === 'completed' && activeTournament.champion) {
         tournamentView.showChampionModal(activeTournament);
       }
@@ -2369,11 +2446,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function handleGameOverClose() {
     if (isInTournament && activeTournament && activeTournament.status !== 'completed') {
-      gameOverModal.classList.add('hidden');
-      network.activeTournamentMatch = null;
+      clearGameOverModalTimer();
+      activeMatchRoomId = null;
+      network.leaveTournamentMatch();
+      resetGameScreenForNewMatch();
+      if (activeTournament && activeTournament.id) {
+        headerRoomBadge.textContent = `Torneo: ${activeTournament.id}`;
+        headerRoomBadge.classList.remove('hidden');
+      }
       showScreen(tournamentBracketScreen);
       if (activeTournament) {
-        tournamentView.renderBracket(activeTournament, myUserId, network.clientId, savedPlayerName);
+        tournamentView.renderBracket(activeTournament, myUserId, network.clientId, getCurrentPlayerName());
       }
     } else {
       window.location.href = window.location.pathname;
@@ -2395,6 +2478,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const closeChampModalTopBtn = document.getElementById('close-champ-modal-top-btn');
   if (closeChampModalTopBtn) {
     closeChampModalTopBtn.addEventListener('click', () => {
+      if (tournamentView && typeof tournamentView.stopChampionCelebration === 'function') {
+        tournamentView.stopChampionCelebration();
+      }
       window.location.href = window.location.pathname;
     });
   }
@@ -2487,11 +2573,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const stripsBlock = `${p1CleanName}: ${p1Strip}\n${p2CleanName}: ${p2Strip}`;
 
-    let shareTargetUrl = 'https://penaltazo.com';
+    let shareTargetUrl = window.location.origin;
     if (isAsync && window.location.search.includes('desafio=')) {
-      shareTargetUrl = `https://penaltazo.com/${window.location.search}`;
+      shareTargetUrl = `${window.location.origin}/${window.location.search}`;
     } else if (network.mode === 'multiplayer' && network.roomId && !String(network.roomId).includes('_r')) {
-      shareTargetUrl = `https://penaltazo.com/?room=${encodeURIComponent(network.roomId)}`;
+      shareTargetUrl = `${window.location.origin}/?room=${encodeURIComponent(network.roomId)}`;
     }
 
     return (
@@ -2505,12 +2591,12 @@ document.addEventListener('DOMContentLoaded', () => {
   function getShareTargetUrl() {
     const isAsync = Boolean((lastGameOverData && lastGameOverData.isAsyncChallenge) || network.mode === 'async_play');
     if (isAsync && window.location.search.includes('desafio=')) {
-      return `https://penaltazo.com/${window.location.search}`;
+      return `${window.location.origin}/${window.location.search}`;
     }
     if (network.mode === 'multiplayer' && network.roomId && !String(network.roomId).includes('_r')) {
-      return `https://penaltazo.com/?room=${encodeURIComponent(network.roomId)}`;
+      return `${window.location.origin}/?room=${encodeURIComponent(network.roomId)}`;
     }
-    return 'https://penaltazo.com';
+    return window.location.origin;
   }
 
   function copyTextWithFallback(text, toastMessage = '📋 ¡Copiado al portapapeles! Pégalo en WhatsApp') {
@@ -2547,8 +2633,10 @@ document.addEventListener('DOMContentLoaded', () => {
   // Helper para generar el Canvas Blob de la tarjeta oficial
   function generateResultCardBlob(callback) {
     const scores = (lastGameOverData && lastGameOverData.scores) ? lastGameOverData.scores : lastScores;
-    const winnerRole = (lastGameOverData && lastGameOverData.winner) ? lastGameOverData.winner : (scores.P1 >= scores.P2 ? 'P1' : 'P2');
-    const winnerName = playerNames[winnerRole] || 'Campeón';
+    const winnerRole = (lastGameOverData && lastGameOverData.winner)
+      ? lastGameOverData.winner
+      : ((scores.P1 === scores.P2) ? 'tie' : (scores.P1 > scores.P2 ? 'P1' : 'P2'));
+    const winnerName = winnerRole === 'tie' ? null : (playerNames[winnerRole] || 'Campeón');
     const sWins = (lastRoomState && lastRoomState.seriesWins) ? lastRoomState.seriesWins : { P1: 0, P2: 0 };
 
     const canvas = document.createElement('canvas');
@@ -2574,7 +2662,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     ctx.fillStyle = '#ffffff';
     ctx.font = '800 26px Montserrat, sans-serif';
-    ctx.fillText(`🏆 ¡${winnerName.toUpperCase()} SE LLEVA LA TANDA DE PENALTIS!`, 400, 118);
+    const headlineText = winnerRole === 'tie'
+      ? '🤝 ¡EMPATE EN LA TANDA DE PENALTIS!'
+      : `🏆 ¡${winnerName.toUpperCase()} SE LLEVA LA TANDA DE PENALTIS!`;
+    ctx.fillText(headlineText, 400, 118);
 
     ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
     ctx.fillRect(80, 148, 640, 165);
@@ -2599,7 +2690,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     ctx.fillStyle = '#fef08a';
     ctx.font = '700 20px Montserrat, sans-serif';
-    ctx.fillText(`⚔️ Balance H2H Serie: ${playerNames.P1} ${sWins.P1 || 0} - ${sWins.P2 || 0} ${playerNames.P2}`, 400, 358);
+    const hasSeriesStats = ((sWins.P1 || 0) + (sWins.P2 || 0) > 0) && !isInTournament && network.mode !== 'async_play';
+    const subFooterText = hasSeriesStats
+      ? `⚔️ Balance H2H Serie: ${playerNames.P1} ${sWins.P1 || 0} - ${sWins.P2 || 0} ${playerNames.P2}`
+      : (isInTournament
+          ? '🏆 Partido oficial de Torneo Eliminatorio'
+          : (network.mode === 'async_play' ? '⚔️ Desafío Asíncrono por Enlace' : '⚽ Tanda oficial ¡PENALTAZO!'));
+    ctx.fillText(subFooterText, 400, 358);
 
     ctx.fillStyle = '#cbd5e1';
     ctx.font = '700 16px Montserrat, sans-serif';
@@ -2627,8 +2724,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (tourneyChampionShareBtn && resultShareModal) {
     tourneyChampionShareBtn.addEventListener('click', () => {
-      const myName = (network && network.playerName) || 'Campeón';
-      customShareTextOverride = `🏆 ¡¡Me he coronado CAMPEÓN del torneo en ¡PENALTAZO!! ⚽🥇\n¡Ven a disputar tandas de penaltis online gratis!\nJuega aquí: ${window.location.origin}`;
+      const champ = activeTournament && activeTournament.champion;
+      const amIChampion = champ && tournamentView && tournamentView.isParticipantMe(champ);
+      if (amIChampion) {
+        customShareTextOverride = `🏆 ¡¡Me he coronado CAMPEÓN del torneo en ¡PENALTAZO!! ⚽🥇\n¡Ven a disputar tandas de penaltis online gratis!\nJuega aquí: ${window.location.origin}`;
+      } else {
+        const champLabel = (champ && champ.name) ? champ.name : 'el campeón';
+        const tourneyLabel = (activeTournament && activeTournament.name) ? ` "${activeTournament.name}"` : '';
+        customShareTextOverride = `🏆 ¡${champLabel} se ha coronado CAMPEÓN del torneo${tourneyLabel} en ¡PENALTAZO! ⚽🥇\n¡Ven a disputar tandas de penaltis online gratis!\nJuega aquí: ${window.location.origin}`;
+      }
       const resTitle = document.getElementById('result-share-modal-title');
       const resSub = document.getElementById('result-share-modal-subtitle');
       if (resTitle) resTitle.textContent = 'Compartir Título de Campeón';
@@ -2812,20 +2916,109 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // --- MODAL LEGAL (PRIVACIDAD, COOKIES Y CONDICIONES PARA ADSENSE) ---
+  // --- MODAL LEGAL (AVISO LEGAL, PRIVACIDAD RGPD Y COOKIES / ALMACENAMIENTO LOCAL) ---
   const legalModal = document.getElementById('legal-modal');
+  const legalModalTitle = document.getElementById('legal-modal-title');
+  const legalModalContent = legalModal ? legalModal.querySelector('.legal-modal-content') : null;
+  const openLegalNoticeBtn = document.getElementById('open-legal-notice-btn');
   const openPrivacyBtn = document.getElementById('open-privacy-btn');
-  const openTermsBtn = document.getElementById('open-terms-btn');
+  const openCookiesBtn = document.getElementById('open-cookies-btn');
+  const cookieConfigBtn = document.getElementById('cookie-config-btn');
   const closeLegalModalBtn = document.getElementById('close-legal-modal-btn');
+  const clearLocalDataBtn = document.getElementById('clear-local-data-btn');
+  const legalTabBtns = legalModal ? legalModal.querySelectorAll('.legal-tab-btn') : [];
+  const legalTabPanels = legalModal ? legalModal.querySelectorAll('[data-legal-panel]') : [];
 
-  if (openPrivacyBtn && legalModal) {
-    openPrivacyBtn.addEventListener('click', () => {
-      legalModal.classList.remove('hidden');
+  const LEGAL_TAB_TITLES = {
+    aviso: '⚖️ Aviso Legal y Condiciones de Uso',
+    privacidad: '🔒 Política de Privacidad (RGPD)',
+    cookies: '🍪 Política de Cookies y Almacenamiento Local'
+  };
+
+  function selectLegalTab(tabName) {
+    const activeTab = Object.prototype.hasOwnProperty.call(LEGAL_TAB_TITLES, tabName) ? tabName : 'aviso';
+    legalTabBtns.forEach((btn) => {
+      const isSelected = btn.getAttribute('data-legal-tab') === activeTab;
+      btn.classList.toggle('active', isSelected);
+      btn.setAttribute('aria-selected', String(isSelected));
     });
+    legalTabPanels.forEach((panel) => {
+      const isVisible = panel.getAttribute('data-legal-panel') === activeTab;
+      panel.classList.toggle('hidden', !isVisible);
+    });
+    if (legalModalTitle) {
+      legalModalTitle.textContent = LEGAL_TAB_TITLES[activeTab];
+    }
+    if (legalModalContent) {
+      legalModalContent.scrollTop = 0;
+    }
   }
-  if (openTermsBtn && legalModal) {
-    openTermsBtn.addEventListener('click', () => {
-      legalModal.classList.remove('hidden');
+
+  function openLegalModal(tabName = 'aviso') {
+    if (!legalModal) return;
+    selectLegalTab(tabName);
+    if (window.PenaltazoConsent && typeof window.PenaltazoConsent.syncUI === 'function') {
+      window.PenaltazoConsent.syncUI();
+    }
+    legalModal.classList.remove('hidden');
+  }
+
+  if (openLegalNoticeBtn) {
+    openLegalNoticeBtn.addEventListener('click', () => openLegalModal('aviso'));
+  }
+  if (openPrivacyBtn) {
+    openPrivacyBtn.addEventListener('click', () => openLegalModal('privacidad'));
+  }
+  if (openCookiesBtn) {
+    openCookiesBtn.addEventListener('click', () => openLegalModal('cookies'));
+  }
+  if (cookieConfigBtn) {
+    cookieConfigBtn.addEventListener('click', () => openLegalModal('cookies'));
+  }
+  window.addEventListener('penaltazo:consent-changed', (ev) => {
+    const detail = ev && ev.detail ? ev.detail : {};
+    if (!detail.userInitiated) return;
+    if (detail.state === 'granted') {
+      showToast('✅ Preferencia guardada: analítica activada.');
+    } else if (detail.state === 'denied') {
+      showToast('🚫 Preferencia guardada: analítica desactivada.');
+    }
+  });
+  legalTabBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectLegalTab(btn.getAttribute('data-legal-tab'));
+    });
+  });
+  if (clearLocalDataBtn) {
+    clearLocalDataBtn.addEventListener('click', () => {
+      try {
+        ['penaltazo_player_name', 'penaltazo_theme', 'penaltazo_muted', 'penaltazo_team_kit', 'penaltazo_cookie_consent'].forEach((key) => {
+          localStorage.removeItem(key);
+        });
+      } catch (e) {}
+      try {
+        ['penaltazo_client_id', 'penaltazo_active_tournament'].forEach((key) => {
+          sessionStorage.removeItem(key);
+        });
+      } catch (e) {}
+      if (window.PenaltazoConsent && typeof window.PenaltazoConsent.resetConsent === 'function') {
+        window.PenaltazoConsent.resetConsent();
+      }
+      if (playerNameInput) {
+        playerNameInput.value = '';
+      }
+      document.body.setAttribute('data-theme', 'pcfutbol');
+      if (themeSelect) {
+        themeSelect.value = 'pcfutbol';
+      }
+      if (window.soundEngine && typeof window.soundEngine.resetMutePreference === 'function') {
+        window.soundEngine.resetMutePreference();
+      }
+      if (soundToggleBtn) {
+        soundToggleBtn.innerHTML = '🔊';
+        soundToggleBtn.setAttribute('title', 'Sonido activado');
+      }
+      showToast('🗑️ Tus datos locales guardados en este navegador han sido eliminados.');
     });
   }
   if (closeLegalModalBtn && legalModal) {
@@ -2842,13 +3035,23 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // --- INICIALIZACIÓN SEGURA DE BLOQUES GOOGLE ADSENSE ---
+  // Cambia a true si deseas volver a mostrar los espacios reservados mientras no haya ca-pub real.
+  const SHOW_AD_PLACEHOLDERS = false;
+
   function initAdSenseSlots() {
+    if (SHOW_AD_PLACEHOLDERS) {
+      document.body.removeAttribute('data-ad-placeholders');
+    } else {
+      document.body.setAttribute('data-ad-placeholders', 'hidden');
+    }
     try {
       const adSlots = document.querySelectorAll('ins.adsbygoogle');
       adSlots.forEach((slot) => {
         const client = slot.getAttribute('data-ad-client') || '';
         // Solo empujar si el usuario ya ha puesto su ca-pub real (distinto del placeholder 0000000000000000)
         if (client && !client.includes('0000000000000000') && !slot.getAttribute('data-adsbygoogle-status')) {
+          const container = slot.closest('.ad-slot-container');
+          if (container) container.classList.add('ad-slot-active');
           (window.adsbygoogle = window.adsbygoogle || []).push({});
           const placeholder = slot.parentElement?.querySelector('.ad-placeholder-banner');
           if (placeholder) placeholder.style.display = 'none';

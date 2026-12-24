@@ -1,0 +1,14 @@
+.git/
+.gitignore
+.gcloudignore
+.env*
+.venv/
+venv/
+__pycache__/
+*.pyc
+.next/cache/
+node_modules/.cache/
+.cache/
+.DS_Store
+*.log
+AGENTS.md

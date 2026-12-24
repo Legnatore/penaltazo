@@ -34,11 +34,16 @@ class Scoreboard {
     penaltiesPerPlayer = 5,
     myRole = 'P1',
     showActiveDot = true,
-    isAsyncChallenge = false
+    isAsyncChallenge = false,
+    isAsyncRecording = false
   }) {
     // 1. Actualizar números del marcador
-    if (this.p1ScoreEl) this.p1ScoreEl.textContent = scores.P1;
-    if (this.p2ScoreEl) this.p2ScoreEl.textContent = scores.P2;
+    if (this.p1ScoreEl) {
+      this.p1ScoreEl.textContent = isAsyncRecording ? `${scores.P1}/5` : scores.P1;
+    }
+    if (this.p2ScoreEl) {
+      this.p2ScoreEl.textContent = isAsyncRecording ? `${scores.P2}/5` : scores.P2;
+    }
 
     // 2. Actualizar insignias de rol de cada jugador
     if (this.p1RoleEl) {
@@ -67,12 +72,12 @@ class Scoreboard {
     );
 
     // 4. Renderizar puntos de P1 y P2
-    this.renderDots(this.p1DotsContainer, history.P1, totalSlots, showActiveDot && shooterRole === 'P1', penaltiesPerPlayer);
-    this.renderDots(this.p2DotsContainer, history.P2, totalSlots, showActiveDot && shooterRole === 'P2', penaltiesPerPlayer);
+    this.renderDots(this.p1DotsContainer, history.P1, totalSlots, showActiveDot && shooterRole === 'P1', penaltiesPerPlayer, isAsyncRecording ? '🎯' : null);
+    this.renderDots(this.p2DotsContainer, history.P2, totalSlots, showActiveDot && shooterRole === 'P2', penaltiesPerPlayer, isAsyncRecording ? '🧤' : null);
 
     // 5. Banner de muerte súbita
     if (this.suddenDeathBanner) {
-      if (isSuddenDeath) {
+      if (isSuddenDeath && !isAsyncRecording) {
         this.suddenDeathBanner.classList.remove('hidden');
         this.suddenDeathBanner.innerHTML = `
           <span class="sd-flame">🔥</span>
@@ -85,9 +90,16 @@ class Scoreboard {
 
     // 6. Texto de información del turno
     if (this.roundInfoEl) {
-      if (isAsyncChallenge) {
-        const currentShot = Math.min(penaltiesPerPlayer, currentTurnIndex + 1);
-        this.roundInfoEl.innerHTML = `<span class="round-text-full">⚔️ Desafío Asíncrono &bull; Penalti #${currentShot} de ${penaltiesPerPlayer}</span><span class="round-text-short">⚔️ #${currentShot}/${penaltiesPerPlayer}</span>`;
+      if (isAsyncRecording) {
+        const currentStep = Math.min(10, currentTurnIndex + 1);
+        this.roundInfoEl.innerHTML = `<span class="round-text-full">✍️ Grabando tanda &bull; Paso ${currentStep}/10</span><span class="round-text-short">✍️ ${currentStep}/10</span>`;
+      } else if (isAsyncChallenge) {
+        if (isSuddenDeath) {
+          this.roundInfoEl.innerHTML = `<span class="round-text-full">⚔️ Desafío &bull; Muerte Súbita R#${suddenDeathRound || 1}</span><span class="round-text-short">⚔️ SÚB R#${suddenDeathRound || 1}</span>`;
+        } else {
+          const roundNum = Math.min(penaltiesPerPlayer, Math.floor(currentTurnIndex / 2) + 1);
+          this.roundInfoEl.innerHTML = `<span class="round-text-full">⚔️ Desafío &bull; Ronda ${roundNum} de ${penaltiesPerPlayer} (Tiro #${currentTurnIndex + 1}/10)</span><span class="round-text-short">⚔️ R${roundNum}/${penaltiesPerPlayer}</span>`;
+        }
       } else if (isSuddenDeath) {
         this.roundInfoEl.innerHTML = `<span class="round-text-full">Muerte Súbita (Ronda #${suddenDeathRound || 1}) &bull; Tiro #${currentTurnIndex + 1}</span><span class="round-text-short">SÚBITA R#${suddenDeathRound || 1}</span>`;
       } else {
@@ -97,7 +109,7 @@ class Scoreboard {
     }
   }
 
-  renderDots(container, historyArray, totalSlots, isCurrentShooter, penaltiesPerPlayer = 5) {
+  renderDots(container, historyArray, totalSlots, isCurrentShooter, penaltiesPerPlayer = 5, customIcon = null) {
     if (!container) return;
     container.innerHTML = '';
     container.classList.toggle('dots-compact', totalSlots > 5 && totalSlots <= 8);
@@ -109,7 +121,11 @@ class Scoreboard {
 
       if (i < historyArray.length) {
         const result = historyArray[i];
-        if (result.isGoal) {
+        if (customIcon) {
+          dot.classList.add('dot-goal');
+          dot.innerHTML = customIcon;
+          dot.setAttribute('title', `Paso ${i + 1}: Grabado`);
+        } else if (result.isGoal) {
           dot.classList.add('dot-goal');
           dot.innerHTML = '⚽';
           dot.setAttribute('title', `Tiro ${i + 1}: ¡Gol!`);
@@ -122,11 +138,11 @@ class Scoreboard {
       } else if (i === historyArray.length && isCurrentShooter) {
         dot.classList.add('dot-active');
         dot.innerHTML = '•';
-        dot.setAttribute('title', `Tiro ${i + 1}: En curso`);
+        dot.setAttribute('title', customIcon ? `Paso ${i + 1}: En curso` : `Tiro ${i + 1}: En curso`);
       } else {
         dot.classList.add('dot-pending');
         dot.innerHTML = '';
-        dot.setAttribute('title', `Tiro ${i + 1}: Pendiente`);
+        dot.setAttribute('title', customIcon ? `Paso ${i + 1}: Pendiente` : `Tiro ${i + 1}: Pendiente`);
       }
 
       // Si es de muerte súbita (más allá de los tiros base), añadir indicador especial

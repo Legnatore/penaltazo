@@ -790,4 +790,122 @@ describe('Penaltazo - Pruebas automáticas', () => {
     const err5 = await err5P;
     assert.ok(err5.message.includes('comenzado') || err5.message.includes('completo'));
   });
+
+  test('Torneo: animación de celebración de campeón (canvas, trofeo, fanfarria y sin duplicados)', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+    const audioSrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'audio.js'), 'utf8');
+    const tourneySrc = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'tournament.js'), 'utf8');
+    const kitsMod = require('../public/js/kits');
+
+    assert.ok(html.includes('id="champion-celebration-canvas"'), 'Debe existir el canvas de celebración');
+    assert.ok(audioSrc.includes('playTournamentChampionFanfare()'), 'audio.js debe incluir playTournamentChampionFanfare()');
+
+    const makeClassList = (initial = []) => {
+      const set = new Set(initial);
+      return {
+        add: (...cls) => cls.forEach((c) => set.add(c)),
+        remove: (...cls) => cls.forEach((c) => set.delete(c)),
+        contains: (c) => set.has(c)
+      };
+    };
+
+    let fanfareCalls = 0;
+    let rafCalls = 0;
+    let cancelledRaf = false;
+    const champCard = { classList: makeClassList(['modal-card', 'champ-card']), offsetWidth: 400 };
+    const championModal = {
+      classList: makeClassList(['modal-overlay', 'hidden']),
+      querySelector: (sel) => (sel === '.champ-card' ? champCard : null)
+    };
+    const championNameEl = {
+      innerHTML: '',
+      querySelector: () => null
+    };
+    const championPodiumEl = { innerHTML: '' };
+    const canvasCtx = {
+      clearRect() {},
+      setTransform() {},
+      save() {},
+      restore() {},
+      translate() {},
+      rotate() {},
+      scale() {},
+      fillRect() {},
+      beginPath() {},
+      arc() {},
+      lineTo() {},
+      closePath() {},
+      fill() {}
+    };
+    const celebrationCanvas = {
+      width: 0,
+      height: 0,
+      getContext: () => canvasCtx
+    };
+
+    const elements = {
+      'tournament-champion-modal': championModal,
+      'tourney-champion-name': championNameEl,
+      'tourney-podium-details': championPodiumEl,
+      'champion-celebration-canvas': celebrationCanvas
+    };
+
+    const mockWindow = {
+      innerWidth: 1280,
+      innerHeight: 800,
+      devicePixelRatio: 1,
+      PENALTAZO_KITS: kitsMod,
+      soundEngine: {
+        playTournamentChampionFanfare() { fanfareCalls++; }
+      },
+      matchMedia: () => ({ matches: false }),
+      addEventListener() {},
+      removeEventListener() {}
+    };
+
+    const ctx = vm.createContext({
+      window: mockWindow,
+      document: { getElementById: (id) => elements[id] || null },
+      requestAnimationFrame: () => { rafCalls++; return 42; },
+      cancelAnimationFrame: () => { cancelledRaf = true; },
+      setTimeout: () => 99,
+      clearTimeout() {},
+      Math,
+      Array,
+      Set,
+      console
+    });
+    vm.runInContext(tourneySrc, ctx);
+
+    const view = new mockWindow.TournamentView({});
+    view.setTournamentData(null, 's1', true, 'cid_champ', 'Legnatore');
+    const finishedTourney = {
+      id: 'COPA-WIN-777',
+      name: 'Copa Leyendas',
+      status: 'completed',
+      champion: { id: 's1', clientId: 'cid_champ', name: 'Legnatore', isBot: false, kitKey: 'blaugrana' },
+      runnerUp: { id: 'b1', name: 'Cristiano Rolando', isBot: true, kitKey: 'merengue' }
+    };
+
+    view.showChampionModal(finishedTourney);
+    assert.equal(championModal.classList.contains('hidden'), false);
+    assert.equal(champCard.classList.contains('champ-celebrating'), true);
+    assert.ok(championNameEl.innerHTML.includes('champ-sunburst'), 'Debe renderizar rayos dorados detrás del trofeo');
+    assert.ok(championNameEl.innerHTML.includes('¡¡ERES EL CAMPEÓN!!'), 'Debe personalizar el título si gana el jugador');
+    assert.ok(championNameEl.innerHTML.includes('Copa Leyendas'), 'Debe mostrar el nombre del torneo');
+    assert.ok(championPodiumEl.innerHTML.includes('kit-mini-jersey'), 'El podio debe mostrar las mini camisetas');
+    assert.equal(fanfareCalls, 1);
+    assert.equal(rafCalls, 1);
+    assert.ok(view._celebrationParticles.length > 80, 'Debe lanzar partículas de confeti y fuegos artificiales');
+
+    // Llamar de nuevo para el mismo torneo no debe duplicar la fanfarria ni reiniciar el bucle
+    view.showChampionModal(finishedTourney);
+    assert.equal(fanfareCalls, 1, 'No debe duplicar la fanfarria si ya se está celebrando el mismo torneo');
+    assert.equal(rafCalls, 1);
+
+    // Detener la celebración limpia RAF y partículas
+    view.stopChampionCelebration();
+    assert.equal(cancelledRaf, true);
+    assert.equal(view._celebrationParticles.length, 0);
+  });
 });

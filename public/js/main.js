@@ -2478,6 +2478,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const closeChampModalTopBtn = document.getElementById('close-champ-modal-top-btn');
   if (closeChampModalTopBtn) {
     closeChampModalTopBtn.addEventListener('click', () => {
+      if (tournamentView && typeof tournamentView.stopChampionCelebration === 'function') {
+        tournamentView.stopChampionCelebration();
+      }
       window.location.href = window.location.pathname;
     });
   }

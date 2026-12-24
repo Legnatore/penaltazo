@@ -45,10 +45,17 @@ class TournamentView {
     this.bracketContainerEl = document.getElementById('tourney-bracket-container');
     this.myMatchAlertEl = document.getElementById('tourney-my-match-alert');
 
-    // Modal de Campeón
+    // Modal de Campeón y animación de celebración
     this.championNameEl = document.getElementById('tourney-champion-name');
     this.championPodiumEl = document.getElementById('tourney-podium-details');
     this.championBackBtn = document.getElementById('tourney-champion-back-btn');
+    this.championCardEl = this.championModal ? this.championModal.querySelector('.champ-card') : null;
+    this.celebrationCanvas = document.getElementById('champion-celebration-canvas');
+    this._celebrationRaf = null;
+    this._celebrationTimers = [];
+    this._celebrationResizeHandler = null;
+    this._celebrationParticles = [];
+    this._celebratedTournamentId = null;
 
     this.bindEvents();
   }
@@ -105,6 +112,7 @@ class TournamentView {
 
     if (this.championBackBtn) {
       this.championBackBtn.addEventListener('click', () => {
+        this.stopChampionCelebration();
         if (typeof this.onBackToLobby === 'function') {
           this.onBackToLobby();
         }
@@ -686,37 +694,346 @@ class TournamentView {
     `;
   }
 
+  getCelebrationPalette(kitKey) {
+    const baseColors = ['#facc15', '#fde047', '#f59e0b', '#ffffff', '#38bdf8', '#22c55e', '#f97316'];
+    if (kitKey && typeof window !== 'undefined' && window.PENALTAZO_KITS) {
+      const kit = window.PENALTAZO_KITS.getKit(kitKey);
+      if (kit) {
+        const kitColors = [kit.primary, kit.secondary, kit.accent].filter((c) => typeof c === 'string' && c.startsWith('#'));
+        return [...kitColors, ...kitColors, ...baseColors];
+      }
+    }
+    return baseColors;
+  }
+
+  stopChampionCelebration() {
+    if (this._celebrationRaf !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this._celebrationRaf);
+    }
+    this._celebrationRaf = null;
+    if (Array.isArray(this._celebrationTimers)) {
+      this._celebrationTimers.forEach((id) => clearTimeout(id));
+    }
+    this._celebrationTimers = [];
+    if (this._celebrationResizeHandler && typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+      window.removeEventListener('resize', this._celebrationResizeHandler);
+    }
+    this._celebrationResizeHandler = null;
+    this._celebrationParticles = [];
+    if (this.celebrationCanvas && typeof this.celebrationCanvas.getContext === 'function') {
+      const ctx = this.celebrationCanvas.getContext('2d');
+      if (ctx) {
+        ctx.clearRect(0, 0, this.celebrationCanvas.width || 0, this.celebrationCanvas.height || 0);
+      }
+    }
+  }
+
+  _spawnConfettiCannon(originX, originY, angleDeg, count, palette) {
+    for (let i = 0; i < count; i++) {
+      const spread = (Math.random() - 0.5) * 48;
+      const rad = ((angleDeg + spread) * Math.PI) / 180;
+      const speed = 7 + Math.random() * 11;
+      this._celebrationParticles.push({
+        kind: Math.random() < 0.16 ? 'star' : 'confetti',
+        x: originX,
+        y: originY,
+        vx: Math.cos(rad) * speed,
+        vy: Math.sin(rad) * speed,
+        gravity: 0.2 + Math.random() * 0.1,
+        drag: 0.985,
+        w: 6 + Math.random() * 6,
+        h: 4 + Math.random() * 4,
+        color: palette[Math.floor(Math.random() * palette.length)],
+        rotation: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * 0.24,
+        wobble: Math.random() * Math.PI * 2,
+        wobbleSpeed: 0.08 + Math.random() * 0.08,
+        alpha: 1,
+        life: 0,
+        maxLife: 180 + Math.random() * 120
+      });
+    }
+  }
+
+  _spawnFireworkBurst(cx, cy, count, palette) {
+    const primaryColor = palette[Math.floor(Math.random() * palette.length)];
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.15;
+      const speed = 2.4 + Math.random() * 5.2;
+      this._celebrationParticles.push({
+        kind: 'spark',
+        x: cx,
+        y: cy,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        gravity: 0.075,
+        drag: 0.962,
+        radius: 2 + Math.random() * 2.2,
+        color: Math.random() < 0.65 ? primaryColor : '#fef08a',
+        alpha: 1,
+        life: 0,
+        maxLife: 48 + Math.random() * 28
+      });
+    }
+  }
+
+  triggerExtraCelebrationBurst(kitKey) {
+    if (!this.celebrationCanvas) return;
+    const width = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 800;
+    const height = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 600;
+    const palette = this.getCelebrationPalette(kitKey);
+    this._spawnConfettiCannon(width * 0.12, height * 0.92, -62, 34, palette);
+    this._spawnConfettiCannon(width * 0.88, height * 0.92, -118, 34, palette);
+    this._spawnFireworkBurst(width * (0.28 + Math.random() * 0.44), height * (0.18 + Math.random() * 0.22), 28, palette);
+  }
+
+  startChampionCelebration(kitKey) {
+    this.stopChampionCelebration();
+    const canvas = this.celebrationCanvas;
+    if (!canvas || typeof canvas.getContext !== 'function') return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const palette = this.getCelebrationPalette(kitKey);
+    let viewW = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 800;
+    let viewH = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 600;
+
+    const resize = () => {
+      const dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
+      viewW = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 800;
+      viewH = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 600;
+      canvas.width = Math.floor(viewW * dpr);
+      canvas.height = Math.floor(viewH * dpr);
+      if (typeof ctx.setTransform === 'function') {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+    };
+    resize();
+
+    const prefersReducedMotion = typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReducedMotion) {
+      // Marco estático festivo respetuoso con prefers-reduced-motion
+      ctx.clearRect(0, 0, viewW, viewH);
+      for (let i = 0; i < 42; i++) {
+        ctx.save();
+        ctx.translate(Math.random() * viewW, Math.random() * viewH * 0.85);
+        ctx.rotate(Math.random() * Math.PI);
+        ctx.fillStyle = palette[i % palette.length];
+        ctx.globalAlpha = 0.72;
+        ctx.fillRect(-5, -3, 10, 6);
+        ctx.restore();
+      }
+      return;
+    }
+
+    this._celebrationResizeHandler = resize;
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('resize', resize);
+    }
+
+    // Oleada inicial: cañones laterales + 4 fuegos artificiales escalonados
+    this._spawnConfettiCannon(viewW * 0.06, viewH * 0.94, -64, 58, palette);
+    this._spawnConfettiCannon(viewW * 0.94, viewH * 0.94, -116, 58, palette);
+    this._spawnFireworkBurst(viewW * 0.25, viewH * 0.22, 30, palette);
+
+    const schedule = [
+      { delay: 420, fn: () => this._spawnFireworkBurst(viewW * 0.76, viewH * 0.2, 32, palette) },
+      { delay: 920, fn: () => {
+        this._spawnFireworkBurst(viewW * 0.5, viewH * 0.16, 36, palette);
+        this._spawnConfettiCannon(viewW * 0.15, viewH * 0.96, -70, 32, palette);
+        this._spawnConfettiCannon(viewW * 0.85, viewH * 0.96, -110, 32, palette);
+      } },
+      { delay: 1650, fn: () => this._spawnFireworkBurst(viewW * 0.22, viewH * 0.3, 28, palette) },
+      { delay: 2200, fn: () => this._spawnFireworkBurst(viewW * 0.8, viewH * 0.28, 28, palette) }
+    ];
+    schedule.forEach(({ delay, fn }) => {
+      this._celebrationTimers.push(setTimeout(fn, delay));
+    });
+
+    let frameTick = 0;
+    const drawStar = (x, y, r, color, alpha) => {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const a = (i * 2 * Math.PI) / 5 - Math.PI / 2;
+        const innerA = a + Math.PI / 5;
+        ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+        ctx.lineTo(x + Math.cos(innerA) * (r * 0.45), y + Math.sin(innerA) * (r * 0.45));
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    };
+
+    const step = () => {
+      if (!this.championModal || this.championModal.classList.contains('hidden')) {
+        this.stopChampionCelebration();
+        return;
+      }
+
+      ctx.clearRect(0, 0, viewW, viewH);
+      frameTick++;
+
+      // Lluvia suave continua de confeti dorado mientras el modal permanezca abierto
+      if (frameTick % 7 === 0 && this._celebrationParticles.length < 180) {
+        this._celebrationParticles.push({
+          kind: Math.random() < 0.12 ? 'star' : 'confetti',
+          x: Math.random() * viewW,
+          y: -12,
+          vx: (Math.random() - 0.5) * 1.4,
+          vy: 1.6 + Math.random() * 2.1,
+          gravity: 0.02,
+          drag: 0.995,
+          w: 6 + Math.random() * 5,
+          h: 3.5 + Math.random() * 3.5,
+          color: palette[Math.floor(Math.random() * palette.length)],
+          rotation: Math.random() * Math.PI * 2,
+          rotSpeed: (Math.random() - 0.5) * 0.14,
+          wobble: Math.random() * Math.PI * 2,
+          wobbleSpeed: 0.06 + Math.random() * 0.06,
+          alpha: 0.95,
+          life: 0,
+          maxLife: 240 + Math.random() * 110
+        });
+      }
+
+      const alive = [];
+      for (let i = 0; i < this._celebrationParticles.length; i++) {
+        const p = this._celebrationParticles[i];
+        p.life++;
+        p.vx *= p.drag;
+        p.vy = p.vy * p.drag + p.gravity;
+        p.x += p.vx;
+        p.y += p.vy;
+
+        const progress = p.life / p.maxLife;
+        if (progress >= 1 || p.y > viewH + 40) continue;
+
+        if (p.kind === 'spark') {
+          const alpha = Math.max(0, 1 - progress);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.radius * (1 - progress * 0.4), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (p.kind === 'star') {
+          const alpha = progress > 0.78 ? Math.max(0, (1 - progress) / 0.22) : p.alpha;
+          drawStar(p.x, p.y, p.w * 0.6, p.color, alpha);
+        } else {
+          p.rotation += p.rotSpeed;
+          p.wobble += p.wobbleSpeed;
+          const flip = Math.cos(p.wobble);
+          const alpha = progress > 0.78 ? Math.max(0, (1 - progress) / 0.22) : p.alpha;
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rotation);
+          ctx.scale(1, Math.max(0.22, Math.abs(flip)));
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        }
+        alive.push(p);
+      }
+      this._celebrationParticles = alive;
+
+      if (typeof requestAnimationFrame === 'function') {
+        this._celebrationRaf = requestAnimationFrame(step);
+      }
+    };
+
+    if (typeof requestAnimationFrame === 'function') {
+      this._celebrationRaf = requestAnimationFrame(step);
+    }
+  }
+
   showChampionModal(tournament) {
-    if (!this.championModal) return;
+    if (!this.championModal || !tournament) return;
+    const isAlreadyVisible = !this.championModal.classList.contains('hidden');
+    const isSameTournament = tournament.id && this._celebratedTournamentId === tournament.id;
+    if (isAlreadyVisible && isSameTournament) return;
+
+    this._celebratedTournamentId = tournament.id || '__champion__';
     this.championModal.classList.remove('hidden');
+
+    if (this.championCardEl) {
+      this.championCardEl.classList.remove('champ-celebrating');
+      void this.championCardEl.offsetWidth;
+      this.championCardEl.classList.add('champ-celebrating');
+    }
 
     const champ = tournament.champion;
     const runner = tournament.runnerUp;
+    const iAmChampion = champ ? this.isParticipantMe(champ) : false;
 
     if (this.championNameEl && champ) {
+      const headline = iAmChampion ? '👑 ¡¡ERES EL CAMPEÓN!!' : '¡¡CAMPEÓN DEL TORNEO!!';
+      const tourneyLabel = tournament.name ? `🏆 ${this.escapeHtml(tournament.name)}` : '🏆 Copa Penaltazo';
       this.championNameEl.innerHTML = `
-        <div class="trophy-bounce">🏆</div>
-        <div class="champ-title">¡¡CAMPEÓN DEL TORNEO!!</div>
-        <div class="champ-name">${this.escapeHtml(champ.name)} ${champ.isBot ? '(IA)' : ''}</div>
+        <div class="champ-trophy-stage" role="button" tabindex="0" title="¡Pulsa el trofeo para lanzar más confeti!" aria-label="Lanzar más confeti">
+          <div class="champ-sunburst" aria-hidden="true"></div>
+          <span class="champ-sparkle sp-1" aria-hidden="true">✨</span>
+          <span class="champ-sparkle sp-2" aria-hidden="true">⭐</span>
+          <span class="champ-sparkle sp-3" aria-hidden="true">🎉</span>
+          <span class="champ-sparkle sp-4" aria-hidden="true">✨</span>
+          <div class="trophy-bounce">🏆</div>
+        </div>
+        <div class="champ-tourney-badge">${tourneyLabel}</div>
+        <div class="champ-title">${headline}</div>
+        <div class="champ-name">${this.renderKitMiniBadge(champ.kitKey)}<span>${this.escapeHtml(champ.name)} ${champ.isBot ? '(IA)' : ''}</span></div>
+        <div class="champ-replay-hint">✨ Pulsa el trofeo para lanzar más fuegos artificiales</div>
       `;
+
+      const trophyStage = this.championNameEl.querySelector('.champ-trophy-stage');
+      if (trophyStage) {
+        const fireExtra = () => {
+          trophyStage.classList.remove('trophy-pop');
+          void trophyStage.offsetWidth;
+          trophyStage.classList.add('trophy-pop');
+          this.triggerExtraCelebrationBurst(champ.kitKey);
+          if (window.soundEngine && typeof window.soundEngine.playVictoryFanfare === 'function') {
+            window.soundEngine.playVictoryFanfare();
+          }
+        };
+        trophyStage.addEventListener('click', fireExtra);
+        trophyStage.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            fireExtra();
+          }
+        });
+      }
     }
 
     if (this.championPodiumEl && champ && runner) {
       this.championPodiumEl.innerHTML = `
-        <div class="podium-card gold">
+        <div class="podium-card gold podium-animate-1">
           <span class="medal">🥇 Campeón</span>
-          <strong>${this.escapeHtml(champ.name)}</strong>
+          <strong class="podium-player-row">${this.renderKitMiniBadge(champ.kitKey)}<span>${this.escapeHtml(champ.name)}</span></strong>
         </div>
-        <div class="podium-card silver">
+        <div class="podium-card silver podium-animate-2">
           <span class="medal">🥈 Subcampeón</span>
-          <strong>${this.escapeHtml(runner.name)}</strong>
+          <strong class="podium-player-row">${this.renderKitMiniBadge(runner.kitKey)}<span>${this.escapeHtml(runner.name)}</span></strong>
         </div>
       `;
     }
 
+    this.startChampionCelebration(champ ? champ.kitKey : null);
+
     if (window.soundEngine) {
-      window.soundEngine.playGoal();
-      window.soundEngine.playCrowdCheer(true);
+      if (typeof window.soundEngine.playTournamentChampionFanfare === 'function') {
+        window.soundEngine.playTournamentChampionFanfare();
+      } else {
+        window.soundEngine.playGoal();
+        window.soundEngine.playCrowdCheer(true);
+      }
     }
   }
 }

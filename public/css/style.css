@@ -10858,3 +10858,343 @@ body[data-theme="oficina"] .kofi-modal-cta {
     padding: 0.12rem 0.45rem !important;
   }
 }
+
+/* =========================================================
+   ANIMACIÓN DE CELEBRACIÓN DE CAMPEÓN DE TORNEO
+   ========================================================= */
+.champion-celebration-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+#tournament-champion-modal .champ-card {
+  position: relative;
+  z-index: 2;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+#tournament-champion-modal .champ-card.champ-celebrating {
+  animation: champCardReveal 0.55s cubic-bezier(0.22, 1.28, 0.36, 1) both;
+}
+
+@keyframes champCardReveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.78) translateY(28px);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.03) translateY(-4px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.champion-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 0.35rem;
+}
+
+.champ-trophy-stage {
+  position: relative;
+  width: 132px;
+  height: 132px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 0.35rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.champ-sunburst {
+  position: absolute;
+  inset: -12px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(250, 204, 21, 0.42) 0deg 15deg,
+    rgba(250, 204, 21, 0) 15deg 30deg
+  );
+  -webkit-mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.95) 26%, transparent 72%);
+  mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.95) 26%, transparent 72%);
+  animation: champSunburstSpin 12s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes champSunburstSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.champ-trophy-stage .trophy-bounce {
+  position: relative;
+  z-index: 2;
+  font-size: 4.8rem;
+  line-height: 1;
+  margin-bottom: 0;
+  filter: drop-shadow(0 8px 14px rgba(217, 119, 6, 0.48));
+  animation: champTrophyLift 0.7s cubic-bezier(0.22, 1.35, 0.36, 1) both, bounceTrophy 1.35s 0.7s infinite alternate ease-in-out;
+}
+
+.champ-trophy-stage.trophy-pop .trophy-bounce {
+  animation: champTrophyPop 0.42s ease-out, bounceTrophy 1.35s 0.42s infinite alternate ease-in-out;
+}
+
+@keyframes champTrophyLift {
+  0% {
+    opacity: 0;
+    transform: translateY(34px) scale(0.45) rotate(-14deg);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-10px) scale(1.16) rotate(6deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes champTrophyPop {
+  0% { transform: scale(1) rotate(0deg); }
+  40% { transform: scale(1.24) rotate(-8deg); }
+  75% { transform: scale(0.95) rotate(5deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+.champ-sparkle {
+  position: absolute;
+  z-index: 3;
+  font-size: 1.15rem;
+  line-height: 1;
+  pointer-events: none;
+  animation: champSparkleFloat 1.8s ease-in-out infinite;
+}
+
+.champ-sparkle.sp-1 { top: 8px; left: 10px; animation-delay: 0s; }
+.champ-sparkle.sp-2 { top: 6px; right: 12px; animation-delay: 0.45s; }
+.champ-sparkle.sp-3 { bottom: 16px; left: 6px; animation-delay: 0.9s; }
+.champ-sparkle.sp-4 { bottom: 14px; right: 8px; animation-delay: 1.35s; }
+
+@keyframes champSparkleFloat {
+  0%, 100% {
+    opacity: 0.25;
+    transform: scale(0.75) translateY(3px) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.22) translateY(-5px) rotate(18deg);
+  }
+}
+
+.champ-tourney-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.18rem 0.72rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: rgba(245, 158, 11, 0.2);
+  color: #92400e;
+  border: 1.5px solid rgba(217, 119, 6, 0.55);
+  margin-bottom: 0.45rem;
+}
+
+.champion-hero .champ-title {
+  background: linear-gradient(90deg, #b45309 0%, #f59e0b 35%, #fef08a 50%, #d97706 68%, #b45309 100%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 0 rgba(15, 23, 42, 0.22));
+  animation: champTitleShimmer 3.2s linear infinite;
+}
+
+@keyframes champTitleShimmer {
+  0% { background-position: 0% center; }
+  100% { background-position: 220% center; }
+}
+
+.champion-hero .champ-name {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.4rem;
+}
+
+.champ-replay-hint {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #64748b;
+  margin-bottom: 1rem;
+}
+
+.podium-card.podium-animate-1 {
+  animation: champPodiumRise 0.5s 0.18s cubic-bezier(0.22, 1.25, 0.36, 1) both;
+}
+
+.podium-card.podium-animate-2 {
+  animation: champPodiumRise 0.5s 0.32s cubic-bezier(0.22, 1.25, 0.36, 1) both;
+}
+
+@keyframes champPodiumRise {
+  0% {
+    opacity: 0;
+    transform: translateY(22px) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.podium-player-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.38rem;
+  flex-wrap: wrap;
+}
+
+/* --- Overrides por tema para la celebración de campeón --- */
+body[data-theme="pcfutbol"] #tournament-champion-modal .champ-card {
+  background: linear-gradient(180deg, #fffbe6 0%, #d4d0c8 100%);
+  border-radius: 0 !important;
+  border-top: 3px solid #ffffff !important;
+  border-left: 3px solid #ffffff !important;
+  border-right: 3px solid #404040 !important;
+  border-bottom: 3px solid #404040 !important;
+}
+
+body[data-theme="pcfutbol"] .champ-tourney-badge {
+  background: #000080;
+  color: #ffcc00;
+  border: 1px solid #000000;
+  border-radius: 0;
+}
+
+body[data-theme="pcfutbol"] .champion-hero .champ-title {
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  color: #000080;
+  text-shadow: 1px 1px 0 #ffcc00;
+  animation: none;
+}
+
+body[data-theme="pcfutbol"] .champ-replay-hint {
+  color: #333333;
+}
+
+body[data-theme="sensible"] #tournament-champion-modal .champ-card {
+  background: #001144;
+  border: 4px solid #ffcc00 !important;
+  border-radius: 0 !important;
+}
+
+body[data-theme="sensible"] .champ-tourney-badge {
+  background: #aa0000;
+  color: #ffcc00;
+  border: 2px solid #ffffff;
+  border-radius: 0;
+  font-family: 'VT323', monospace;
+  font-size: 1rem;
+}
+
+body[data-theme="sensible"] .champion-hero .champ-title {
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  color: #ffcc00;
+  text-shadow: 3px 3px 0 #000000;
+  animation: none;
+}
+
+body[data-theme="sensible"] .champion-hero .champ-name {
+  color: #ffffff;
+}
+
+body[data-theme="sensible"] .champ-replay-hint {
+  color: #ffff88;
+  font-family: 'VT323', monospace;
+  font-size: 0.95rem;
+}
+
+body[data-theme="oscuro"] #tournament-champion-modal .champ-card {
+  background: radial-gradient(circle at 50% 15%, #33270d 0%, #1e293b 62%, #0f172a 100%);
+  border: 2px solid #facc15;
+}
+
+body[data-theme="oscuro"] .champ-tourney-badge {
+  background: rgba(250, 204, 21, 0.16);
+  color: #fde047;
+  border-color: rgba(250, 204, 21, 0.55);
+}
+
+body[data-theme="oscuro"] .champion-hero .champ-title {
+  background: linear-gradient(90deg, #facc15 0%, #fef08a 45%, #f59e0b 80%, #facc15 100%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+body[data-theme="oscuro"] .champ-replay-hint {
+  color: #94a3b8;
+}
+
+body[data-theme="oficina"] #tournament-champion-modal .champ-card {
+  background: linear-gradient(180deg, #fffdf5 0%, #ffffff 65%);
+  border: 1.5px solid #e0a800;
+  border-radius: 10px;
+}
+
+body[data-theme="oficina"] .champ-tourney-badge {
+  background: #fff4ce;
+  color: #7a4f01;
+  border-color: #e0a800;
+  border-radius: 4px;
+}
+
+@media (max-width: 640px) {
+  .champ-trophy-stage {
+    width: 104px;
+    height: 104px;
+  }
+
+  .champ-trophy-stage .trophy-bounce {
+    font-size: 3.9rem;
+  }
+
+  .champion-hero .champ-name {
+    font-size: 1.32rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #tournament-champion-modal .champ-card.champ-celebrating,
+  .champ-sunburst,
+  .champ-trophy-stage .trophy-bounce,
+  .champ-sparkle,
+  .champion-hero .champ-title,
+  .podium-card.podium-animate-1,
+  .podium-card.podium-animate-2 {
+    animation: none !important;
+  }
+}

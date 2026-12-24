@@ -719,6 +719,46 @@ class PenaltazoAudio {
     });
   }
 
+  /**
+   * Fanfarria épica de campeón de torneo (acordes ascendentes + ovación del estadio)
+   */
+  playTournamentChampionFanfare() {
+    if (this.muted) return;
+    this.init();
+    if (!this.ctx) return;
+
+    this.playCheer(3.0);
+
+    const now = this.ctx.currentTime;
+    const sequence = [
+      { freqs: [523.25], offset: 0.00, dur: 0.14, vol: 0.13 },            // Do5
+      { freqs: [659.25], offset: 0.12, dur: 0.14, vol: 0.13 },            // Mi5
+      { freqs: [783.99], offset: 0.24, dur: 0.14, vol: 0.14 },            // Sol5
+      { freqs: [1046.50, 783.99], offset: 0.36, dur: 0.24, vol: 0.15 },   // Do6 + Sol5
+      { freqs: [987.77], offset: 0.56, dur: 0.14, vol: 0.12 },            // Si5
+      { freqs: [1046.50, 1318.51, 1567.98], offset: 0.70, dur: 0.75, vol: 0.16 } // Acorde final Do Mayor
+    ];
+
+    sequence.forEach(({ freqs, offset, dur, vol }) => {
+      freqs.forEach((freq) => {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        const startTime = now + offset;
+        osc.frequency.setValueAtTime(freq, startTime);
+        gain.gain.setValueAtTime(0.0001, startTime);
+        gain.gain.linearRampToValueAtTime(vol / Math.sqrt(freqs.length), startTime + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(startTime);
+        osc.stop(startTime + dur + 0.03);
+        this.registerNode(osc);
+      });
+    });
+  }
+
   // Alias retrocompatible
   playCrowdCheer(isGoal = true) {
     if (isGoal) {
